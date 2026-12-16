@@ -34,6 +34,49 @@ public static class Updater
 
     public static UpdateInfo? Latest { get; private set; }
 
+    /// <summary>Last successful contact with GitHub (UTC).</summary>
+    public static DateTime? LastChecked { get; private set; }
+
+    /// <summary>Whether the background check (start-up + every 6 h) runs; saved in app-settings.json.</summary>
+    public static bool AutoCheck { get; private set; } = LoadAutoCheck();
+
+    private static string SettingsPath => Path.Combine(AppPaths.DataDirectory, "app-settings.json");
+
+    private static bool LoadAutoCheck()
+    {
+        try
+        {
+            if (File.Exists(SettingsPath))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(SettingsPath));
+                if (doc.RootElement.TryGetProperty("autoUpdateCheck", out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    return v.GetBoolean();
+                }
+            }
+        }
+        catch
+        {
+            // unreadable settings: keep the default
+        }
+
+        return true;
+    }
+
+    public static void SetAutoCheck(bool on)
+    {
+        AutoCheck = on;
+        try
+        {
+            Directory.CreateDirectory(AppPaths.DataDirectory);
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new { autoUpdateCheck = on }));
+        }
+        catch (Exception ex)
+        {
+            _logger?.Warning("Update", "Could not save app-settings.json.", ex);
+        }
+    }
+
     /// <summary>The running version as x.y.z.</summary>
     public static Version Current { get; } = Normalize(Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0));
 
@@ -42,7 +85,7 @@ public static class Updater
     public static void Start(ILogger logger)
     {
         _logger = logger;
-        _timer = new System.Threading.Timer(async _ => await CheckAsync(), null, FirstCheckDelay, CheckEvery);
+        _timer = new System.Threading.Timer(async _ => { if (AutoCheck) { await CheckAsync(); } }, null, FirstCheckDelay, CheckEvery);
     }
 
     /// <summary>Asks GitHub for the latest release. Returns it if it is newer than this build, otherwise null.</summary>
@@ -58,10 +101,12 @@ public static class Updater
             using var response = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", ct);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
+                LastChecked = DateTime.UtcNow;
                 return null; // no release published yet
             }
 
             response.EnsureSuccessStatusCode();
+            LastChecked = DateTime.UtcNow;
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var info = Parse(doc.RootElement);
             if (info is null || !Version.TryParse(info.Version, out var remote) || Normalize(remote) <= Current)

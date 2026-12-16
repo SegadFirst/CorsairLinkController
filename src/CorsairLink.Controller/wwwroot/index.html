@@ -305,6 +305,9 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
 .ver{all:unset;cursor:pointer;color:var(--faint);font-size:11.5px;padding:2px 14px;text-align:center}
 .ver:hover{color:var(--muted)}
 
+.set{padding:20px 22px;margin-bottom:22px;display:grid;gap:14px}
+.set .acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.set code{color:var(--muted);font-size:12px;user-select:text}
 .toasts{position:fixed;top:18px;left:50%;transform:translateX(-50%);display:grid;gap:8px;z-index:40;pointer-events:none}
 .toast{padding:12px 18px;border-radius:14px;background:rgba(20,22,38,.95);border:1px solid var(--line-2);font-size:13.5px;box-shadow:0 20px 50px -10px rgba(0,0,0,.8);animation:fade .3s ease;max-width:640px;white-space:pre-line}
 .toast.ok{border-color:rgba(61,255,176,.4)}.toast.error{border-color:rgba(255,84,104,.5)}
@@ -326,6 +329,7 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
     <button class="nav" data-view="curves"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20h18M4 17c4 0 6-2 8-6s4-6 8-6"/></svg>Curvas</button>
     <button class="nav" data-view="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Iluminación</button>
     <button class="nav" data-view="lcd" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M7.5 15a5 5 0 0 1 9 0"/><path d="M12 12l3-3"/></svg>Pantalla</button>
+    <button class="nav" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Ajustes</button>
     <div class="spacer"></div>
     <div class="pill" id="health"><span class="dot"></span><div>Conectando…</div></div>
     <button class="ver" id="ver" title="Buscar actualizaciones">v—</button>
@@ -448,6 +452,12 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
         </div>
         <div class="card lcd-props" id="lcdProps"></div>
       </div>
+    </section>
+    <section class="view" id="settings" aria-labelledby="t-set">
+      <div class="head"><div><h1 id="t-set">Ajustes</h1><div class="sub">Arranque con Windows, actualizaciones y datos de la app</div></div></div>
+      <div class="card set" id="startupCard"></div>
+      <div class="card set" id="updateCard"></div>
+      <div class="card set" id="dataCard"></div>
     </section>
   </main>
 </div>

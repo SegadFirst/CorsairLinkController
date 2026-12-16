@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CorsairLink.FanEngine;
 using CorsairLink.LightingUi;
 using Microsoft.Web.WebView2.Core;
@@ -117,11 +118,28 @@ public sealed class WebWindow : Form
                     SendInit();
                     SendStatus();
                     _statusTimer.Start();
-                    Post(new { type = "version", version = Updater.CurrentText, update = Updater.Latest });
+                    Post(VersionMessage());
                     break;
 
                 case "checkUpdate":
                     _ = CheckUpdateAsync();
+                    break;
+
+                case "setAutoUpdate":
+                    Updater.SetAutoCheck(msg["on"]?.GetValue<bool>() == true);
+                    Post(VersionMessage());
+                    break;
+
+                case "openData":
+                    Process.Start(new ProcessStartInfo("explorer.exe", AppPaths.DataDirectory) { UseShellExecute = true });
+                    break;
+
+                case "openLog":
+                    Process.Start(new ProcessStartInfo(AppPaths.LogPath) { UseShellExecute = true });
+                    break;
+
+                case "openRepo":
+                    Process.Start(new ProcessStartInfo($"https://github.com/{Updater.Repo}") { UseShellExecute = true });
                     break;
 
                 case "installUpdate":
@@ -345,8 +363,19 @@ public sealed class WebWindow : Form
     private async Task CheckUpdateAsync()
     {
         var info = await Updater.CheckAsync();
-        BeginInvoke(() => Post(new { type = "updateChecked", update = info, version = Updater.CurrentText }));
+        BeginInvoke(() => Post(new { type = "updateChecked", update = info, version = Updater.CurrentText, lastChecked = Updater.LastChecked }));
     }
+
+    private static object VersionMessage() => new
+    {
+        type = "version",
+        version = Updater.CurrentText,
+        update = Updater.Latest,
+        autoUpdate = Updater.AutoCheck,
+        lastChecked = Updater.LastChecked,
+        repo = Updater.Repo,
+        dataDir = AppPaths.DataDirectory,
+    };
 
     private async Task InstallUpdateAsync()
     {

@@ -15,6 +15,30 @@ public enum LightingMode
 
     /// <summary>Color from a temperature (CorsairLink Controller): min temperature first color, max last color.</summary>
     Temperature,
+
+    /// <summary>Moving patterns: wave, scanner, comet, sparkle, fire.</summary>
+    Motion,
+}
+
+public enum MotionKind
+{
+    Wave,
+    Scanner,
+    Comet,
+    Sparkle,
+    Fire,
+}
+
+public enum MotionSync
+{
+    /// <summary>Every element runs the same pattern at the same time.</summary>
+    Together,
+
+    /// <summary>One continuous pattern across all the elements.</summary>
+    Across,
+
+    /// <summary>Same pattern on each element, each starting a bit after the previous one.</summary>
+    Stagger,
 }
 
 public enum ColorsAnimation
@@ -52,6 +76,14 @@ public sealed class ElementSettings
     public ColorsAnimation Animation { get; set; } = ColorsAnimation.Wave;
     public bool Across { get; set; } = true;
     public int PeriodSeconds { get; set; } = 6;
+
+    public MotionKind Kind { get; set; } = MotionKind.Wave;
+    public MotionSync MotionSync { get; set; } = MotionSync.Across;
+
+    /// <summary>Pulse length, percent of the strip (wave, scanner, comet).</summary>
+    public int Width { get; set; } = 30;
+
+    public bool Mirror { get; set; }
     public string? TemperatureSource { get; set; }
     public double MinTemperature { get; set; } = 30;
     public double MaxTemperature { get; set; } = 40;
@@ -62,7 +94,7 @@ public sealed class ElementSettings
         {
             Mode = Mode, ColorCount = ColorCount, Animation = Animation, Across = Across, PeriodSeconds = PeriodSeconds,
             TemperatureSource = TemperatureSource, MinTemperature = MinTemperature, MaxTemperature = MaxTemperature,
-            GroupId = GroupId,
+            GroupId = GroupId, Kind = Kind, MotionSync = MotionSync, Width = Width, Mirror = Mirror,
         };
         Array.Copy(Colors, c.Colors, Colors.Length);
         return c;
@@ -76,6 +108,7 @@ public sealed class ElementSettings
         LightingMode.Rainbow => $"rainbow|{PeriodSeconds}|{Across}",
         LightingMode.FanControl => $"fancontrol|{string.Join(",", Colors.Take(Math.Max(2, ColorCount)).Select(LightingFile.Hex))}",
         LightingMode.Temperature => $"temperature|{TemperatureSource}|{MinTemperature}|{MaxTemperature}|{string.Join(",", Colors.Take(Math.Max(2, ColorCount)).Select(LightingFile.Hex))}",
+        LightingMode.Motion => $"motion|{Kind}|{MotionSync}|{Width}|{Mirror}|{PeriodSeconds}|{string.Join(",", Colors.Take(ColorCount).Select(LightingFile.Hex))}",
         _ => $"colors|{Animation}|{PeriodSeconds}|{Across}|{string.Join(",", Colors.Take(ColorCount).Select(LightingFile.Hex))}",
     };
 }
@@ -92,6 +125,9 @@ public sealed class LightingState
     public List<string> Order { get; } = new();
     public Dictionary<string, ElementSettings> Elements { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Layer groups of lighting.json (hand-written or from older versions): kept as they are when saving.</summary>
+    public List<JsonObject> Layers { get; } = new();
 
     /// <summary>Display names of the element groups (group id → name).</summary>
     public Dictionary<string, string> GroupNames { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -264,6 +300,12 @@ public static class LightingFile
             var autoGroup = 0;
             foreach (var g in groups.OfType<JsonObject>())
             {
+                if (IsLayer(g))
+                {
+                    state.Layers.Add((JsonObject)g.DeepClone());
+                    continue;
+                }
+
                 var settings = FromGroup(g);
                 var link = g["link"]?.GetValueKind() == JsonValueKind.String ? g["link"]!.GetValue<string>() : null;
                 var zoneCount = (g["zones"] as JsonArray)?.Count ?? 0;
@@ -287,6 +329,10 @@ public static class LightingFile
         return state;
     }
 
+    /// <summary>A group drawn on top of another one ("layer": true, or a "blend"/"opacity" key).</summary>
+    private static bool IsLayer(JsonObject g) =>
+        g["layer"]?.GetValueKind() == JsonValueKind.True || g.ContainsKey("blend") || g.ContainsKey("opacity");
+
     private static ElementSettings FromGroup(JsonObject g)
     {
         var s = new ElementSettings
@@ -294,6 +340,11 @@ public static class LightingFile
             PeriodSeconds = Math.Clamp((int)Math.Round(TryDouble(g["period"]) ?? 6), 2, 30),
             Across = !string.Equals(g["sync"]?.GetValue<string>(), "together", StringComparison.OrdinalIgnoreCase),
         };
+        s.MotionSync = string.Equals(g["sync"]?.GetValue<string>(), "together", StringComparison.OrdinalIgnoreCase) ? MotionSync.Together
+            : string.Equals(g["sync"]?.GetValue<string>(), "stagger", StringComparison.OrdinalIgnoreCase) ? MotionSync.Stagger
+            : MotionSync.Across;
+        s.Width = Math.Clamp((int)Math.Round((TryDouble(g["width"]) ?? 0.3) * 100), 5, 100);
+        s.Mirror = g["mirror"]?.GetValueKind() == JsonValueKind.True;
 
         var colors = (g["colors"] as JsonArray)?.Select(TryColor).Where(c => c is not null).Select(c => c!.Value).ToList() ?? new List<Color>();
         for (var i = 0; i < Math.Min(ElementSettings.MaxColors, colors.Count); i++)
@@ -320,6 +371,31 @@ public static class LightingFile
                 break;
             case "off":
                 s.Mode = LightingMode.Off;
+                break;
+            case "wave":
+            case "scanner":
+            case "comet":
+            case "sparkle":
+            case "twinkle":
+            case "fire":
+            case "flame":
+                s.Mode = LightingMode.Motion;
+                var effectName = g["effect"]!.GetValue<string>().ToLowerInvariant();
+                s.Kind = effectName switch
+                {
+                    "scanner" => MotionKind.Scanner,
+                    "wave" when g["bounce"]?.GetValueKind() == JsonValueKind.True => MotionKind.Scanner,
+                    "wave" => MotionKind.Wave,
+                    "comet" => MotionKind.Comet,
+                    "sparkle" or "twinkle" => MotionKind.Sparkle,
+                    _ => MotionKind.Fire,
+                };
+                if (g["width"] is null && s.Kind == MotionKind.Scanner)
+                {
+                    s.Width = 20;
+                }
+
+                s.PeriodSeconds = Math.Clamp((int)Math.Round(TryDouble(g["period"]) ?? 3), 1, 30);
                 break;
             case "fancontrol":
             case "controlled":
@@ -371,6 +447,35 @@ public static class LightingFile
 
             case LightingMode.Off:
                 group["effect"] = "off";
+                break;
+
+            case LightingMode.Motion:
+                group["effect"] = s.Kind switch
+                {
+                    MotionKind.Scanner => "scanner",
+                    MotionKind.Comet => "comet",
+                    MotionKind.Sparkle => "sparkle",
+                    MotionKind.Fire => "fire",
+                    _ => "wave",
+                };
+                group["period"] = s.PeriodSeconds;
+                group["sync"] = s.MotionSync switch { MotionSync.Together => "together", MotionSync.Stagger => "stagger", _ => "across" };
+                if (s.Kind is MotionKind.Wave or MotionKind.Scanner or MotionKind.Comet)
+                {
+                    group["width"] = Math.Round(s.Width / 100.0, 2);
+                }
+
+                if (s.Mirror)
+                {
+                    group["mirror"] = true;
+                }
+
+                // fire with a single color keeps the classic flame palette
+                if (s.Kind != MotionKind.Fire || s.ColorCount >= 2)
+                {
+                    group["colors"] = new JsonArray(s.Colors.Take(Math.Clamp(s.ColorCount, 1, ElementSettings.MaxColors)).Select(c => (JsonNode?)JsonValue.Create(Hex(c))).ToArray());
+                }
+
                 break;
 
             case LightingMode.Temperature:
@@ -428,6 +533,11 @@ public static class LightingFile
         }
 
         raw["groupNames"] = groupNames;
+
+        foreach (var layer in state.Layers)
+        {
+            groups.Add(layer.DeepClone());
+        }
 
         raw["groups"] = groups;
         raw["order"] = new JsonArray(state.Order.Select(z => (JsonNode?)JsonValue.Create(z)).ToArray());

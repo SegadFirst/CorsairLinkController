@@ -1,0 +1,26 @@
+{
+  // Ejemplos de efectos nuevos y capas. Copia lo que quieras a "groups" de lighting.json.
+  // Los nombres de zona (a, b, c...) son los de zones.json: "core.port1", "link.ch14"...
+  "enabled": true,
+  "brightness": 80,
+  "groups": [
+    // BASE: una por zona (la primera que nombre la zona gana).
+    { "zones": ["a", "b", "c"], "effect": "gradient", "colors": ["#0040FF", "#8000FF"], "period": 12, "sync": "across" },
+
+    // CAPAS: se dibujan encima de la base. Cualquier "layer", "blend" u "opacity" convierte el grupo en capa.
+    // Ola blanca que cruza los 3 ventiladores como una sola tira, con mezcla aditiva:
+    { "zones": ["a", "b", "c"], "effect": "wave", "colors": ["#FFFFFF"], "width": 0.25, "period": 4, "sync": "across", "blend": "add", "opacity": 80 },
+
+    // Destellos sobre todo:
+    { "zones": ["a", "b", "c"], "effect": "sparkle", "colors": ["#FFFFFF"], "density": 0.12, "period": 1.5, "layer": true, "blend": "screen", "opacity": 70 }
+  ]
+
+  // EFECTOS:  wave | scanner (ola que va y viene) | comet (cabeza + cola) | sparkle | fire
+  //           rainbowWave | gradient | colorCycle | breathing | static | off
+  // "sync":   "together" (todos a la vez) | "across" (una sola animación entre elementos)
+  //           | "stagger" (mismo dibujo en cada uno, uno detrás de otro)
+  // Opciones: "width" 0.05-1 (longitud del pulso) | "mirror": true (del centro hacia fuera)
+  //           "direction": "reverse" | "period" (s) | "fps" | "background" (color donde no hay luz)
+  //           "colors": con 2+ colores, la ola/cometa va del color tenue al brillante; en fire es la paleta.
+  // "blend":  normal | add | screen | multiply | lighten
+}

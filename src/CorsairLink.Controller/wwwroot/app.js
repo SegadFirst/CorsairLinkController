@@ -31,7 +31,7 @@ bridge.on(msg => {
       S.lighting = msg.lighting; S.profiles = msg.profiles || []; S.gradients = msg.gradients || []; S.gpuRgb = msg.gpuRgb || null; S.startup = msg.startup || null; S.lcd = msg.lcd || null; renderLcd();
       if (!S.curve || !findCurve(S.curve)) S.curve = S.fans.curves.find(c => c.type === 'graph')?.name ?? S.fans.curves[0]?.name;
       S.sel = new Set(S.lighting.elements.slice(0, 1).map(e => e.id));
-      buildFans(); buildCurveList(); renderEditor(); buildLighting(); renderProfiles(); updateSaveBar(); ledStream();
+      buildFans(); buildCurveList(); renderEditor(); buildLighting(); renderProfiles(); renderStartup(); updateSaveBar(); ledStream();
       break;
     case 'status': { const first = !S.status; S.status = msg.status; S.calibrating = msg.calibrating ?? null; if (first && S.fans) buildCurveList(); onStatus(); newFansChanged(msg.newFans); break; }
     case 'calib': onCalib(msg); break;
@@ -49,9 +49,9 @@ bridge.on(msg => {
     case 'startup': S.startup = msg.startup; renderStartup(); break;
     case 'gradients': S.gradients = msg.gradients; if (S.lighting) renderLightPanel(); break;
     case 'toast': toast(msg.text, msg.kind); break;
-    case 'version': setVersion(msg.version); if (msg.update) showUpdate(msg.update); break;
+    case 'version': S.app = msg; setVersion(msg.version); if (msg.update) showUpdate(msg.update); renderSettings(); break;
     case 'update': showUpdate(msg.update); break;
-    case 'updateChecked': checkingUpdate = false; setVersion(msg.version); if (msg.update) { updLater = false; showUpdate(msg.update); } else toast('Ya tienes la última versión (v' + msg.version + ')', 'ok'); break;
+    case 'updateChecked': checkingUpdate = false; S.app = { ...S.app, version: msg.version, lastChecked: msg.lastChecked }; setVersion(msg.version); if (msg.update) { updLater = false; showUpdate(msg.update); toast('Hay una versión nueva: ' + msg.update.version, 'ok'); } else toast('Ya tienes la última versión (v' + msg.version + ')', 'ok'); renderSettings(); break;
     case 'updateProgress': updProgress(msg); break;
     case 'updateError': updFail(msg.text); break;
     case 'identified': $('#identify').disabled = false; break;
@@ -80,7 +80,7 @@ function showUpdate(u) {
   $('#updTitle').textContent = `Nueva versión ${u.version} disponible` + (u.name && u.name !== u.version && u.name !== 'v' + u.version ? ` · ${u.name}` : '');
   $('#updWhen').textContent = (u.publishedAt ? 'Publicada el ' + new Date(u.publishedAt).toLocaleDateString('es-ES') + ' · ' : '') + (u.size ? (u.size / 1048576).toFixed(1) + ' MB' : '');
   $('#updNotes').innerHTML = notesHtml(u.notes);
-  $('#upd').hidden = false;
+  $('#upd').hidden = false; renderSettings();
 }
 function updProgress(m) {
   $('#updBar').hidden = false; $('#updBar i').style.width = m.pct + '%';
@@ -95,7 +95,32 @@ $('#updGo').onclick = () => {
   bridge.send({ type: 'installUpdate' });
 };
 $('#updLater').onclick = () => { updLater = true; $('#upd').hidden = true; };
-$('#ver').onclick = () => { if (checkingUpdate) return; checkingUpdate = true; toast('Buscando actualizaciones…'); bridge.send({ type: 'checkUpdate' }); };
+$('#ver').onclick = () => show('settings');
+function checkUpdateNow() { if (checkingUpdate) return; checkingUpdate = true; toast('Buscando actualizaciones…'); bridge.send({ type: 'checkUpdate' }); }
+
+/* ---------------- settings view ---------------- */
+function renderSettings() {
+  const a = S.app, c = $('#updateCard'); if (!a || !c) return;
+  const when = a.lastChecked ? 'Última comprobación: ' + new Date(a.lastChecked).toLocaleString('es-ES') : 'Aún sin comprobar';
+  c.innerHTML = `<div class="row"><div><div class="label">Actualizaciones</div>
+      <div style="font-size:15px;font-weight:600;margin-top:3px">Versión ${esc(a.version)} ${updInfo ? `<span class="tag ok">Nueva: ${esc(updInfo.version)}</span>` : '<span class="tag">Estás al día</span>'}</div>
+      <div class="sub" style="margin:2px 0 0">${esc(when)} · fuente: github.com/${esc(a.repo)}</div></div>
+      <div class="acts">${updInfo ? '<button class="btn small" id="setShowUpd">Ver cambios</button>' : ''}<button class="btn ghost small" id="setCheck">Buscar ahora</button></div></div>
+    <div class="row"><div><div style="font-size:14px;font-weight:600">Buscar automáticamente</div>
+      <div class="sub" style="margin:2px 0 0">Al arrancar y cada 6 horas. Solo consulta GitHub; instalar siempre lo decides tú.</div></div>
+      <button class="switch" role="switch" id="autoUpdSw" aria-label="Buscar actualizaciones automáticamente"></button></div>`;
+  setSwitch($('#autoUpdSw'), !!a.autoUpdate);
+  $('#autoUpdSw').onclick = () => bridge.send({ type: 'setAutoUpdate', on: !S.app.autoUpdate });
+  $('#setCheck').onclick = checkUpdateNow;
+  $('#setShowUpd') && ($('#setShowUpd').onclick = () => { updLater = false; showUpdate(updInfo); show('dash'); $('main').scrollTop = 0; });
+  $('#dataCard').innerHTML = `<div class="row"><div><div class="label">Datos</div>
+      <div style="font-size:15px;font-weight:600;margin-top:3px">Configuración y registro</div>
+      <div class="sub" style="margin:2px 0 0"><code>${esc(a.dataDir)}</code></div></div>
+      <div class="acts"><button class="btn ghost small" id="openData">Abrir carpeta</button><button class="btn ghost small" id="openLog">Ver registro</button><button class="btn ghost small" id="openRepo">GitHub</button></div></div>`;
+  $('#openData').onclick = () => bridge.send({ type: 'openData' });
+  $('#openLog').onclick = () => bridge.send({ type: 'openLog' });
+  $('#openRepo').onclick = () => bridge.send({ type: 'openRepo' });
+}
 
 /* ---------------- helpers ---------------- */
 const findCurve = name => S.fans?.curves.find(c => c.name.toLowerCase() === String(name).toLowerCase());
@@ -667,7 +692,6 @@ function renderProfiles() {
       <div class="card" style="padding:22px;margin-bottom:22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
         <input type="text" id="pname" placeholder="Nombre del perfil (p. ej. Silencio, Juego, Noche)" style="flex:1;min-width:260px" aria-label="Nombre del perfil">
         <div class="seg" id="pkind"></div><button class="btn" id="psave">Guardar perfil actual</button></div>
-      <div class="card" id="startupCard" style="padding:20px 22px;margin-bottom:22px;display:grid;gap:12px"></div>
       <div id="plists"></div>`;
     $('main').append(view);
     let kind = 'full';
@@ -679,7 +703,6 @@ function renderProfiles() {
       bridge.send({ type: 'saveProfile', name, kind }); $('#pname').value = '';
     };
   }
-  renderStartup();
   const box = $('#plists'); box.innerHTML = '';
   [['full', 'Completos', 'Ventiladores, curvas, vigilante e iluminación'], ['lighting', 'Solo iluminación', 'Efectos, colores y grupos']].forEach(([k, title, desc]) => {
     const items = S.profiles.filter(p => p.kind === k);

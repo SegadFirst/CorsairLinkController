@@ -29,6 +29,15 @@ public sealed class LightingPanel : UserControl
     private readonly RadioButton _fanControl = new() { Text = "Controlado por FanControl (curva)", AutoSize = true };
     private readonly Label _fanControlHint = new() { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = SystemColors.GrayText };
     private readonly RadioButton _temperature = new() { Text = "Según temperatura", AutoSize = true };
+    private readonly RadioButton _motion = new() { Text = "Animaciones", AutoSize = true };
+    private readonly Label _motionKindLabel = new() { Text = "Animación:", AutoSize = true };
+    private readonly ComboBox _motionKind = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330 };
+    private readonly Label _motionSyncLabel = new() { Text = "Reparto:", AutoSize = true };
+    private readonly ComboBox _motionSync = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330 };
+    private readonly Label _widthTitle = new() { Text = "Longitud:", AutoSize = true };
+    private readonly TrackBar _width = new() { Minimum = 5, Maximum = 100, TickFrequency = 10, Width = 330 };
+    private readonly Label _widthLabel = new() { AutoSize = true };
+    private readonly CheckBox _mirror = new() { Text = "Espejo: desde el centro hacia fuera", AutoSize = true };
     private readonly Label _sensorLabel = new() { Text = "Sensor:", AutoSize = true };
     private readonly ComboBox _sensor = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330 };
     private readonly Label _rangeLabel = new() { Text = "Rango:", AutoSize = true };
@@ -69,6 +78,21 @@ public sealed class LightingPanel : UserControl
             "Quieto: degradado fijo",
         });
 
+        _motionKind.Items.AddRange(new object[]
+        {
+            "Ola: un pulso suave que recorre",
+            "Escáner: va y viene",
+            "Cometa: cabeza brillante con cola",
+            "Destellos: puntos que centellean",
+            "Fuego: llamas que parpadean",
+        });
+        _motionSync.Items.AddRange(new object[]
+        {
+            "Juntos: todos los elementos a la vez",
+            "Continuo: una sola animación entre elementos",
+            "Escalonado: uno detrás de otro",
+        });
+
         // left: elements
         var left = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 18, 0) };
         left.Controls.Add(new Label { Text = "Elementos", AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold) });
@@ -94,12 +118,16 @@ public sealed class LightingPanel : UserControl
         editor.Controls.Add(_editorTitle, 0, 0);
         editor.SetColumnSpan(_editorTitle, 2);
         editor.RowCount = 1;
-        Row(new Label { Text = "Efecto:", AutoSize = true }, Stack(Flow(_rainbow, _colors), Flow(_static, _off), Flow(_temperature, _fanControl)));
+        Row(new Label { Text = "Efecto:", AutoSize = true }, Stack(Flow(_rainbow, _colors), Flow(_static, _off), Flow(_temperature, _fanControl), Flow(_motion)));
+        Row(_motionKindLabel, _motionKind);
+        Row(_motionSyncLabel, _motionSync);
         Row(_sensorLabel, _sensor);
         Row(_rangeLabel, Flow(_minTemp, new Label { Text = "°C  →", AutoSize = true, Margin = new Padding(4, 6, 4, 0) }, _maxTemp, new Label { Text = "°C", AutoSize = true, Margin = new Padding(4, 6, 0, 0) }));
         Row(_colorsLabel, Flow(_countLabel, _colorCount, _swatches[0], _swatches[1], _swatches[2]));
         Row(_animationLabel, _animation);
         Row(null, _across);
+        Row(_widthTitle, Stack(_width, _widthLabel));
+        Row(null, _mirror);
         Row(_speedLabelTitle, Stack(_speed, _speedLabel));
         Row(null, _fanControlHint);
 
@@ -134,7 +162,7 @@ public sealed class LightingPanel : UserControl
         _up.Click += (_, _) => MoveSelected(-1);
         _down.Click += (_, _) => MoveSelected(1);
 
-        foreach (var radio in new[] { _rainbow, _colors, _static, _off, _fanControl, _temperature })
+        foreach (var radio in new[] { _rainbow, _colors, _static, _off, _fanControl, _temperature, _motion })
         {
             radio.CheckedChanged += (_, _) => { if (((RadioButton)radio).Checked) EditorChanged(); };
         }
@@ -149,6 +177,10 @@ public sealed class LightingPanel : UserControl
         }
         _animation.SelectedIndexChanged += (_, _) => EditorChanged();
         _across.CheckedChanged += (_, _) => EditorChanged();
+        _motionKind.SelectedIndexChanged += (_, _) => EditorChanged();
+        _motionSync.SelectedIndexChanged += (_, _) => EditorChanged();
+        _width.ValueChanged += (_, _) => EditorChanged();
+        _mirror.CheckedChanged += (_, _) => EditorChanged();
         _speed.ValueChanged += (_, _) => EditorChanged();
         _enabled.CheckedChanged += (_, _) => GlobalChanged();
         _brightness.ValueChanged += (_, _) => GlobalChanged();
@@ -223,6 +255,14 @@ public sealed class LightingPanel : UserControl
             _ => $"onda {s.ColorCount} colores",
         },
         LightingMode.Off => "apagado",
+        LightingMode.Motion => s.Kind switch
+        {
+            MotionKind.Scanner => "escáner",
+            MotionKind.Comet => "cometa",
+            MotionKind.Sparkle => "destellos",
+            MotionKind.Fire => "fuego",
+            _ => "ola",
+        },
         LightingMode.FanControl => $"FanControl {s.ColorCount} colores",
         LightingMode.Temperature => $"temperatura {s.MinTemperature:0.#}-{s.MaxTemperature:0.#} °C",
         _ => $"fijo {LightingFile.Hex(s.Colors[0])}",
@@ -237,7 +277,7 @@ public sealed class LightingPanel : UserControl
 
         var ids = SelectedIds;
         var enabled = ids.Count > 0;
-        foreach (Control c in new Control[] { _rainbow, _colors, _static, _off, _fanControl, _temperature, _sensor, _minTemp, _maxTemp, _colorCount, _animation, _across, _speed, _swatches[0], _swatches[1], _swatches[2] })
+        foreach (Control c in new Control[] { _rainbow, _colors, _static, _off, _fanControl, _temperature, _motion, _motionKind, _motionSync, _width, _mirror, _sensor, _minTemp, _maxTemp, _colorCount, _animation, _across, _speed, _swatches[0], _swatches[1], _swatches[2] })
         {
             c.Enabled = enabled;
         }
@@ -258,6 +298,11 @@ public sealed class LightingPanel : UserControl
         _off.Checked = s.Mode == LightingMode.Off;
         _fanControl.Checked = s.Mode == LightingMode.FanControl;
         _temperature.Checked = s.Mode == LightingMode.Temperature;
+        _motion.Checked = s.Mode == LightingMode.Motion;
+        _motionKind.SelectedIndex = (int)s.Kind;
+        _motionSync.SelectedIndex = (int)s.MotionSync;
+        _width.Value = Math.Clamp(s.Width, _width.Minimum, _width.Maximum);
+        _mirror.Checked = s.Mirror;
         _sensor.SelectedIndex = _sensors.FindIndex(x => string.Equals(x.Id, s.TemperatureSource, StringComparison.OrdinalIgnoreCase));
         _minTemp.Value = (decimal)Math.Clamp(s.MinTemperature, 0, 120);
         _maxTemp.Value = (decimal)Math.Clamp(s.MaxTemperature, 0, 120);
@@ -274,7 +319,8 @@ public sealed class LightingPanel : UserControl
     {
         var s = _state.Elements[SelectedIds[0]].Clone();
         s.Mode = _rainbow.Checked ? LightingMode.Rainbow : _colors.Checked ? LightingMode.Colors : _off.Checked ? LightingMode.Off
-            : _fanControl.Checked ? LightingMode.FanControl : _temperature.Checked ? LightingMode.Temperature : LightingMode.Static;
+            : _fanControl.Checked ? LightingMode.FanControl : _temperature.Checked ? LightingMode.Temperature
+            : _motion.Checked ? LightingMode.Motion : LightingMode.Static;
         var twoColorsAtLeast = s.Mode is LightingMode.FanControl or LightingMode.Temperature;
         s.ColorCount = twoColorsAtLeast ? Math.Max(2, (int)_colorCount.Value) : (int)_colorCount.Value;
         if (_sensor.SelectedIndex >= 0)
@@ -290,6 +336,10 @@ public sealed class LightingPanel : UserControl
         s.MaxTemperature = (double)_maxTemp.Value;
         s.Animation = (ColorsAnimation)Math.Max(0, _animation.SelectedIndex);
         s.Across = _across.Checked;
+        s.Kind = (MotionKind)Math.Max(0, _motionKind.SelectedIndex);
+        s.MotionSync = (MotionSync)Math.Max(0, _motionSync.SelectedIndex);
+        s.Width = _width.Value;
+        s.Mirror = _mirror.Checked;
         s.PeriodSeconds = _speed.Value;
         return s;
     }
@@ -323,7 +373,13 @@ public sealed class LightingPanel : UserControl
     {
         var temperatureMode = s.Mode == LightingMode.Temperature;
         var fanControlMode = s.Mode == LightingMode.FanControl || temperatureMode;
-        var colorsMode = s.Mode == LightingMode.Colors || fanControlMode;
+        var motionMode = s.Mode == LightingMode.Motion;
+        var colorsMode = s.Mode == LightingMode.Colors || fanControlMode || motionMode;
+        _motionKindLabel.Visible = _motionKind.Visible = _motionSyncLabel.Visible = _motionSync.Visible = motionMode;
+        var hasWidth = motionMode && s.Kind is MotionKind.Wave or MotionKind.Scanner or MotionKind.Comet;
+        _widthTitle.Visible = _width.Parent!.Visible = hasWidth;
+        _widthLabel.Text = $"{_width.Value} % del recorrido";
+        _mirror.Visible = motionMode && s.Kind != MotionKind.Sparkle && s.Kind != MotionKind.Fire;
         _sensorLabel.Visible = _sensor.Visible = temperatureMode;
         _rangeLabel.Visible = _minTemp.Parent!.Visible = temperatureMode;
         var staticMode = s.Mode == LightingMode.Static;
@@ -342,8 +398,8 @@ public sealed class LightingPanel : UserControl
             _swatches[i].Visible = i < count;
         }
 
-        _animationLabel.Visible = _animation.Visible = colorsMode && !fanControlMode;
-        var moving = s.Mode == LightingMode.Rainbow || (s.Mode == LightingMode.Colors && s.Animation != ColorsAnimation.Still);
+        _animationLabel.Visible = _animation.Visible = s.Mode == LightingMode.Colors;
+        var moving = motionMode || s.Mode == LightingMode.Rainbow || (s.Mode == LightingMode.Colors && s.Animation != ColorsAnimation.Still);
         _across.Visible = s.Mode == LightingMode.Rainbow || (s.Mode == LightingMode.Colors && s.Animation != ColorsAnimation.Fade);
         _fanControlHint.Visible = fanControlMode;
         _fanControlHint.Text = temperatureMode
@@ -353,7 +409,12 @@ public sealed class LightingPanel : UserControl
             : "En FanControl aparecerá el control \"Luz: <nombre>\" (FanControl recarga el plugin un segundo). "
               + "Asígnale una curva, por ejemplo con la temperatura del líquido: 0 % = primer color, 100 % = último color.";
         _speedLabelTitle.Visible = _speed.Parent!.Visible = moving;
-        _speedLabel.Text = $"Una vuelta cada {_speed.Value} s";
+        _speedLabel.Text = motionMode ? $"Ciclo de {_speed.Value} s" : $"Una vuelta cada {_speed.Value} s";
+        if (motionMode && s.Kind == MotionKind.Fire)
+        {
+            _fanControlHint.Visible = true;
+            _fanControlHint.Text = "Con 1 color se usan las llamas clásicas; con 2 o 3 colores, tu propia paleta (de apagado a brillante).";
+        }
     }
 
     private void PickColor(int index)

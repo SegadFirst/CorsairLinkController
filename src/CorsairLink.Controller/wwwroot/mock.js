@@ -65,7 +65,7 @@
   const profiles = [{ id: 'full-silencio', name: 'Silencio', kind: 'full', created: new Date().toISOString() }, { id: 'lighting-neon', name: 'Neón', kind: 'lighting', created: new Date().toISOString() }];
   window.mockBridge = { receive(m) {
     switch (m.type) {
-      case 'ready': send({ type: 'init', fans, lighting, profiles, gradients, gpuRgb: 'MSI RTX 4090 Gaming X Trio', startup, lcd }); send({ type: 'status', status: status() }); setInterval(() => send({ type: 'status', status: status(), newFans: window.__newFans ?? [{ device: 'link', channel: 5, rpm: 640, suggested: 'MIX Radiador' }] }), 1000); break;
+      case 'ready': send({ type: 'version', version: '1.0.1', autoUpdate: true, lastChecked: new Date().toISOString(), repo: 'SegadFirst/CorsairLinkController', dataDir: 'C:\\ProgramData\\FanControl.CorsairLink' }); send({ type: 'init', fans, lighting, profiles, gradients, gpuRgb: 'MSI RTX 4090 Gaming X Trio', startup, lcd }); send({ type: 'status', status: status() }); setInterval(() => send({ type: 'status', status: status(), newFans: window.__newFans ?? [{ device: 'link', channel: 5, rpm: 640, suggested: 'MIX Radiador' }] }), 1000); break;
       case 'leds': clearInterval(ledTimer); if (m.on) ledTimer = setInterval(() => send({ type: 'leds', zones: leds() }), 100); break;
       case 'saveFans': window.__newFans = []; fans = JSON.parse(JSON.stringify(m.config)); send({ type: 'saved', ok: true, errors: [], fans }); break;
       case 'saveLighting': Object.assign(lighting, JSON.parse(JSON.stringify(m.state))); break;
