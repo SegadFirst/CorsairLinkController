@@ -191,6 +191,11 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
 .switch[aria-checked="true"]{background:var(--accent)}.switch[aria-checked="true"]::after{transform:translateX(20px)}
 .switch:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.el[draggable="true"]{cursor:grab}
+.el.dragging{opacity:.35}
+.el.drop-before{box-shadow:-4px 0 0 0 var(--cyan)}
+.el.drop-after{box-shadow:4px 0 0 0 var(--cyan)}
+.drop-head{outline:2px dashed var(--cyan);outline-offset:4px;border-radius:8px}
 .scenes,.layers{padding:20px 22px;margin-top:18px;display:grid;gap:14px}
 .scene-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .scene{all:unset;cursor:pointer;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035);overflow:hidden;display:grid;transition:transform .15s,border-color .15s}
@@ -414,7 +419,7 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
           <div class="row"><span class="sub" style="margin:0">Luces</span><button class="switch" role="switch" id="lightsOn" aria-label="Luces encendidas"></button></div></div></div>
       <div class="light">
         <div class="card stage">
-          <div class="row"><div class="label">Clic: elegir · Ctrl/Mayús: añadir varios</div>
+          <div class="row"><div class="label">Clic: elegir · Ctrl/Mayús: añadir varios · Arrastra para recolocar</div>
             <div class="row"><button class="btn ghost small" id="selAll">Todos</button><button class="btn ghost small" id="identify">Identificar</button></div></div>
           <div class="stage-grid" id="stage"></div>
         </div>

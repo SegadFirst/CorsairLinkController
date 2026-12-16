@@ -556,8 +556,26 @@ function buildLighting() {
         $$('#stage .el').forEach(x => x.setAttribute('aria-pressed', String(S.sel.has(x.dataset.id))));
         renderLightPanel();
       };
+      b.draggable = true;
+      b.addEventListener('dragstart', ev => { S.dragId = e.id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', e.id); b.classList.add('dragging'); });
+      b.addEventListener('dragend', () => { S.dragId = null; $$('#stage .dragging, #stage .drop-before, #stage .drop-after, #stage .drop-head').forEach(x => x.classList.remove('dragging', 'drop-before', 'drop-after', 'drop-head')); });
+      b.addEventListener('dragover', ev => {
+        if (!S.dragId || S.dragId === e.id) return;
+        ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+        const r = b.getBoundingClientRect(), after = ev.clientX > r.left + r.width / 2;
+        b.classList.toggle('drop-before', !after); b.classList.toggle('drop-after', after);
+      });
+      b.addEventListener('dragleave', () => b.classList.remove('drop-before', 'drop-after'));
+      b.addEventListener('drop', ev => {
+        ev.preventDefault(); const after = b.classList.contains('drop-after');
+        b.classList.remove('drop-before', 'drop-after'); placeElement(S.dragId, e.id, after);
+      });
       stage.append(b);
     });
+    // dropping on the block title puts the element at the end of that group (or takes it out of its group, for "Independientes")
+    head.addEventListener('dragover', ev => { if (!S.dragId) return; ev.preventDefault(); head.classList.add('drop-head'); });
+    head.addEventListener('dragleave', () => head.classList.remove('drop-head'));
+    head.addEventListener('drop', ev => { ev.preventDefault(); head.classList.remove('drop-head'); const last = items[items.length - 1]; if (last) placeElement(S.dragId, last.id, true); });
   });
   renderLightPanel(); drawAllLeds();
   if (typeof renderScenes === 'function') { renderScenes(); renderLightLayers(); }
@@ -572,7 +590,7 @@ function renderLightPanel() {
   // header: names, group actions
   $('#lname').value = allSameGroup ? g.name : single ? first.name : `${list.length} elementos`;
   $('#lname').disabled = !single && !allSameGroup;
-  $('#orderBtns').hidden = !single;
+  $('#orderBtns').hidden = S.sel.size !== 1; // one element picked (also inside a group): move it among its group-mates
   let gbar = $('#groupBar');
   if (!gbar) { gbar = el('div', { id: 'groupBar', class: 'field' }); $('#lpanel').children[0].after(gbar); }
   const selIds = [...S.sel], selEls = selIds.map(elById);
@@ -698,10 +716,33 @@ $('#lname').addEventListener('change', e => {
   buildLighting(); saveLighting();
 });
 $('#lname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+/** Moves the element one place along the wave, swapping with the next/previous one of its own group (or of the independents). */
 function moveSel(d) {
-  const id = [...S.sel][0], arr = S.lighting.elements, i = arr.findIndex(e => e.id === id), j = i + d;
-  if (i < 0 || j < 0 || j >= arr.length) return;
+  const id = [...S.sel][0], arr = S.lighting.elements, e = arr.find(x => x.id === id);
+  if (!e) return;
+  const same = x => (x.group || null) === (e.group || null);
+  const i = arr.indexOf(e); let j = i + d;
+  while (j >= 0 && j < arr.length && !same(arr[j])) j += d;
+  if (j < 0 || j >= arr.length) return;
   [arr[i], arr[j]] = [arr[j], arr[i]]; buildLighting(); saveLighting();
+}
+/**
+ * Drag and drop: puts `dragId` before/after `targetId`. Inside a group this reorders the wave; onto another group
+ * the element joins it (and takes its effect), onto the independents it leaves its group.
+ */
+function placeElement(dragId, targetId, after) {
+  const arr = S.lighting.elements, a = arr.find(x => x.id === dragId), t = arr.find(x => x.id === targetId);
+  if (!a || !t || a === t) return;
+  const from = a.group || null, to = t.group || null;
+  if (from !== to) {
+    if (to) Object.assign(a, settingsOf(t));
+    a.group = to;
+  }
+  arr.splice(arr.indexOf(a), 1);
+  arr.splice(arr.indexOf(t) + (after ? 1 : 0), 0, a);
+  S.sel = new Set([a.id]);
+  tidyGroups(); buildLighting(); saveLighting();
+  if (from !== to) toast(to ? `«${a.name}» ahora está en el grupo «${groupOf(a)?.name}»` : `«${a.name}» sale del grupo y va por su cuenta`, 'ok');
 }
 $('#moveUp').onclick = () => moveSel(-1); $('#moveDown').onclick = () => moveSel(1);
 
