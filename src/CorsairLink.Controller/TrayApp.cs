@@ -17,7 +17,6 @@ public sealed class TrayApp : ApplicationContext
         _service = service;
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir CorsairLink…", null, (_, _) => ShowWindow(null));
-        menu.Items.Add("Vista clásica…", null, (_, _) => ShowClassic());
         var autostart = new ToolStripMenuItem("Iniciar con Windows") { CheckOnClick = false };
         autostart.Click += (_, _) =>
         {
@@ -106,7 +105,18 @@ public sealed class TrayApp : ApplicationContext
                     alert.Level == FanEngine.AlertLevel.Critical ? ToolTipIcon.Error : ToolTipIcon.Warning);
             }
         }, null);
+        Updater.UpdateFound += info => _ui.Post(_ =>
+        {
+            _icon.BalloonTipClicked += OpenFromBalloon;
+            _icon.ShowBalloonTip(8000, "Actualización disponible", $"CorsairLink {info.Version} está lista. Pulsa para ver los cambios.", ToolTipIcon.Info);
+        }, null);
         _timer.Start();
+    }
+
+    private void OpenFromBalloon(object? sender, EventArgs e)
+    {
+        _icon.BalloonTipClicked -= OpenFromBalloon;
+        ShowWindow(null);
     }
 
     private void UpdateIcon()
@@ -143,7 +153,7 @@ public sealed class TrayApp : ApplicationContext
     {
         if (!WebWindow.IsSupported())
         {
-            ShowClassic();
+            MessageBox.Show("Falta el componente WebView2 de Microsoft para mostrar la interfaz.\n\nInstálalo desde https://developer.microsoft.com/microsoft-edge/webview2 (Evergreen Runtime). El control de ventiladores sigue funcionando desde el icono junto al reloj.", "CorsairLink Controller", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -159,19 +169,6 @@ public sealed class TrayApp : ApplicationContext
             _window.WindowState = FormWindowState.Normal;
         }
 
-        _window.Activate();
-    }
-
-    private void ShowClassic()
-    {
-        if (_window is not MainWindow || _window.IsDisposed)
-        {
-            _window?.Close();
-            _window = new MainWindow(_service);
-        }
-
-        _window.Show();
-        _window.WindowState = FormWindowState.Normal;
         _window.Activate();
     }
 

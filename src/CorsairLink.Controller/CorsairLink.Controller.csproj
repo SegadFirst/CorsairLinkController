@@ -9,7 +9,7 @@
     <LangVersion>Latest</LangVersion>
     <AssemblyName>CorsairLinkController</AssemblyName>
     <!-- compared with the GitHub release tag by the self-updater: bump it for every release -->
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
@@ -45,9 +45,7 @@
   <ItemGroup>
     <!-- same lighting.json parser as the plugin -->
     <Compile Include="..\FanControl.CorsairLink\LightingConfig.cs" Link="Shared\LightingConfig.cs" />
-    <!-- lighting tab: same panel as the standalone lighting window -->
     <Compile Include="..\CorsairLink.LightingConfig\LightingFile.cs" Link="Shared\LightingFile.cs" />
-    <Compile Include="..\CorsairLink.LightingConfig\LightingPanel.cs" Link="Shared\LightingPanel.cs" />
   </ItemGroup>
 
   <ItemGroup>

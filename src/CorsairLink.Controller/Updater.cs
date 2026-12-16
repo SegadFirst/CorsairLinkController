@@ -20,7 +20,7 @@ public static class Updater
 {
     public const string Repo = "SegadFirst/CorsairLinkController";
 
-    private static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(6);
 
     private static readonly HttpClient Http = CreateClient();
