@@ -23,7 +23,7 @@ public sealed record ControllerStatus(
 
 /// <summary>
 /// The fan control loop (1 s): read temperatures, evaluate the curves, set the speeds, refresh the controllers.
-/// Also hosts the lighting (same lighting.json and live reload as the Fan Control plugin).
+/// Also hosts the lighting (lighting.json, reloaded live when it changes).
 /// </summary>
 public sealed class ControllerService : IDisposable
 {
@@ -585,7 +585,7 @@ public sealed class ControllerService : IDisposable
         log();
     }
 
-    // --- lighting (same behaviour as the plugin) ---
+    // --- lighting ---
 
     private void StartLightingWatcher()
     {

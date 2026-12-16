@@ -1,9 +1,9 @@
-﻿{
-  // Copiar como "lighting.json" en la carpeta Plugins de Fan Control (junto al DLL).
-  // Sin este archivo el plugin se comporta como el original (sin iluminación).
+{
+  // Formato de "lighting.json" (C:\ProgramData\FanControl.CorsairLink). La app lo escribe sola desde la pestaña
+  // Iluminación; edítalo a mano solo si quieres. Se recarga en caliente al guardarlo.
   "enabled": true,
   "color": "#FF8000",              // "#RRGGBB" o "R,G,B"
   "brightness": 60,                // 0-100
-  "restoreHardwareModeOnExit": true, // al cerrar Fan Control, el dispositivo vuelve a su perfil guardado
+  "restoreHardwareModeOnExit": true, // al cerrar la app, el dispositivo vuelve a su perfil guardado
   "pumpLedsUnderLcd": false          // LED 16-19 de la bomba, tapados por la LCD (no se ven)
 }

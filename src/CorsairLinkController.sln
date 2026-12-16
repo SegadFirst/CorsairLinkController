@@ -3,8 +3,6 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FanControl.CorsairLink", "FanControl.CorsairLink\FanControl.CorsairLink.csproj", "{1225B205-64F2-46A6-B20F-F9EB2F5E8F87}"
-EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CorsairLink.Abstractions", "CorsairLink.Abstractions\CorsairLink.Abstractions.csproj", "{5B2539DD-E62B-4A73-A635-38A9EE3E5823}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CorsairLink.Synchronization", "CorsairLink.Synchronization\CorsairLink.Synchronization.csproj", "{14879B61-7857-43B0-9AC3-1389D638800B}"
@@ -41,8 +39,6 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CorsairLink.Devices.ICueLin
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CorsairLink.Devices.HidCooling", "devices\hid_cooling\CorsairLink.Devices.HidCooling.csproj", "{25A1BFE7-A2AF-4260-A812-40611D4F669D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CorsairLink.LightingConfig", "CorsairLink.LightingConfig\CorsairLink.LightingConfig.csproj", "{729F7037-ACB1-4310-9021-F99A093C4F12}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CorsairLink.FanEngine", "CorsairLink.FanEngine\CorsairLink.FanEngine.csproj", "{F69F6377-9ABF-43F4-8AA1-F59E0D241997}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CorsairLink.Controller", "CorsairLink.Controller\CorsairLink.Controller.csproj", "{9C4B5D91-16AE-4C72-A513-FFAC1363BFA2}"
@@ -53,10 +49,6 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{1225B205-64F2-46A6-B20F-F9EB2F5E8F87}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{1225B205-64F2-46A6-B20F-F9EB2F5E8F87}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{1225B205-64F2-46A6-B20F-F9EB2F5E8F87}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{1225B205-64F2-46A6-B20F-F9EB2F5E8F87}.Release|Any CPU.Build.0 = Release|Any CPU
 		{5B2539DD-E62B-4A73-A635-38A9EE3E5823}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{5B2539DD-E62B-4A73-A635-38A9EE3E5823}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5B2539DD-E62B-4A73-A635-38A9EE3E5823}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -125,10 +117,6 @@ Global
 		{25A1BFE7-A2AF-4260-A812-40611D4F669D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{25A1BFE7-A2AF-4260-A812-40611D4F669D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{25A1BFE7-A2AF-4260-A812-40611D4F669D}.Release|Any CPU.Build.0 = Release|Any CPU
-		{729F7037-ACB1-4310-9021-F99A093C4F12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{729F7037-ACB1-4310-9021-F99A093C4F12}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{729F7037-ACB1-4310-9021-F99A093C4F12}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{729F7037-ACB1-4310-9021-F99A093C4F12}.Release|Any CPU.Build.0 = Release|Any CPU
 		{F69F6377-9ABF-43F4-8AA1-F59E0D241997}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{F69F6377-9ABF-43F4-8AA1-F59E0D241997}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F69F6377-9ABF-43F4-8AA1-F59E0D241997}.Release|Any CPU.ActiveCfg = Release|Any CPU

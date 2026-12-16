@@ -29,7 +29,7 @@ public static class CorsairDevices
     private const int CommanderCoreProductId = 0x0c1c;
     private const int LinkHubProductId = 0x0c3f;
 
-    /// <summary>Finds and connects the Commander CORE and the iCUE LINK hub (same options as the plugin).</summary>
+    /// <summary>Finds and connects the Commander CORE and the iCUE LINK hub .</summary>
     public static List<CorsairDevice> Connect(ILogger logger, LightingConfig? lighting, ISet<DeviceKind>? skip = null)
     {
         var guard = new CorsairDevicesGuardManager();

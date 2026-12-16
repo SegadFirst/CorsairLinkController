@@ -1,5 +1,6 @@
 {
-  // Ejemplos de efectos nuevos y capas. Copia lo que quieras a "groups" de lighting.json.
+  // Ejemplos de efectos de movimiento y capas. Copia lo que quieras a "groups" de lighting.json
+  // (o usa las escenas y capas de la pestaña Iluminación, que escriben esto por ti).
   // Los nombres de zona (a, b, c...) son los de zones.json: "core.port1", "link.ch14"...
   "enabled": true,
   "brightness": 80,
