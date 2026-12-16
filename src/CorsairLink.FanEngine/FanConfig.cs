@@ -30,6 +30,32 @@ public sealed class FanConfig
 
     public static FanConfig Load(string path) => Parse(File.ReadAllText(path));
 
+    /// <summary>
+    /// Curves for a new installation, driven by the automatic sensors ("auto:cpu", "auto:gpu", "auto:liquid"), and no
+    /// controls: each fan the app finds is offered in the interface and starts on the first curve.
+    /// </summary>
+    public static FanConfig CreateDefault()
+    {
+        static CurveConfig Graph(string name, string source, params double[][] points) => new()
+        {
+            Name = name,
+            Type = CurveType.Graph,
+            Source = source,
+            Points = points.ToList(),
+        };
+
+        return new FanConfig
+        {
+            Curves =
+            {
+                new CurveConfig { Name = "CPU y GPU", Type = CurveType.Mix, Mix = MixFunction.Max, Curves = { "CPU", "GPU" } },
+                Graph("CPU", "auto:cpu", [30, 25], [50, 35], [65, 60], [75, 85], [85, 100]),
+                Graph("GPU", "auto:gpu", [30, 25], [50, 35], [65, 60], [72, 85], [80, 100]),
+                Graph("Líquido", "auto:liquid", [28, 30], [33, 45], [37, 70], [41, 100]),
+            },
+        };
+    }
+
     public static FanConfig Parse(string json) =>
         JsonSerializer.Deserialize<FanConfig>(json, JsonOptions) ?? throw new InvalidDataException("Empty fan configuration.");
 

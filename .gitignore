@@ -4,3 +4,7 @@ obj
 .vs
 *.user
 PublishProfiles
+
+# builds
+/releases/
+/publish/

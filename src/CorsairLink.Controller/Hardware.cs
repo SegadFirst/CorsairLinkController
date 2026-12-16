@@ -263,6 +263,8 @@ public sealed class SensorHub : ITemperatureSource, IDisposable
             }
         }
 
+        AddAutomaticSensors(fresh);
+
         // sorted once here instead of on every All() call (several per second)
         var sorted = new List<(string Id, string Name, double? Value)>(fresh.Count);
         foreach (var kv in fresh)
@@ -273,6 +275,53 @@ public sealed class SensorHub : ITemperatureSource, IDisposable
         sorted.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name));
         _values = fresh;
         _sorted = sorted;
+    }
+
+    /// <summary>Hardware-independent sensor ids for the default curves: the app picks the right CPU, GPU and liquid sensor.</summary>
+    public const string AutoCpu = "auto:cpu";
+    public const string AutoGpu = "auto:gpu";
+    public const string AutoLiquid = "auto:liquid";
+
+    private static void AddAutomaticSensors(Dictionary<string, (string Name, double? Value)> values)
+    {
+        double? cpu = null, gpu = null, liquid = null;
+        double? anyCpu = null, anyGpu = null, anyLiquid = null;
+        foreach (var (id, (name, value)) in values)
+        {
+            if (value is null)
+            {
+                continue;
+            }
+
+            if (id.Contains("cpu/", StringComparison.OrdinalIgnoreCase))
+            {
+                anyCpu = Math.Max(anyCpu ?? double.MinValue, value.Value);
+                if (name.Contains("Package", StringComparison.OrdinalIgnoreCase) || name.Contains("Tctl", StringComparison.OrdinalIgnoreCase) || name.Contains("Tdie", StringComparison.OrdinalIgnoreCase))
+                {
+                    cpu ??= value;
+                }
+            }
+            else if (id.StartsWith("/gpu-", StringComparison.OrdinalIgnoreCase))
+            {
+                anyGpu ??= value;
+                if (name.Contains("Core", StringComparison.OrdinalIgnoreCase) && !name.Contains("Hot", StringComparison.OrdinalIgnoreCase))
+                {
+                    gpu ??= value;
+                }
+            }
+            else if (id.StartsWith("corsair/", StringComparison.OrdinalIgnoreCase) && id.Contains("/temperature/", StringComparison.OrdinalIgnoreCase))
+            {
+                anyLiquid = Math.Max(anyLiquid ?? double.MinValue, value.Value);
+                if (id.StartsWith("corsair/link/", StringComparison.OrdinalIgnoreCase))
+                {
+                    liquid = Math.Max(liquid ?? double.MinValue, value.Value);
+                }
+            }
+        }
+
+        values[AutoCpu] = ("CPU (automático)", cpu ?? anyCpu);
+        values[AutoGpu] = ("GPU (automático)", gpu ?? anyGpu);
+        values[AutoLiquid] = ("Líquido (automático)", liquid ?? anyLiquid);
     }
 
     // "id" -> "hardware name sensor name", built once per sensor instead of every second

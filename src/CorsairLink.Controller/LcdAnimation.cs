@@ -307,6 +307,12 @@ public static class LcdAnimationLoader
     /// <summary>ffmpeg from PATH, from winget's links, or from a winget package folder.</summary>
     public static string? FindFfmpeg()
     {
+        var bundled = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "ffmpeg.exe");
+        if (File.Exists(bundled))
+        {
+            return bundled;
+        }
+
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             try

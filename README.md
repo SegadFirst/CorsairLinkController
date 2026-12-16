@@ -11,11 +11,11 @@ Una sola app de Windows para controlar tu equipo Corsair **sin iCUE y sin Fan Co
 Hardware: Corsair iCUE **Commander CORE** y **iCUE LINK System Hub** (ventiladores, bomba, anillos), pantalla LCD del Titan y, opcional, MSI RTX 40. Desarrollada y probada con Commander CORE + iCUE LINK + Titan 360 LCD + RTX 4090.
 
 ## Instalación
-1. Descarga `CorsairLinkController-<versión>.zip` de [Releases](https://github.com/SegadFirst/CorsairLinkController/releases/latest) y descomprímelo donde quieras.
-2. Ejecuta `CorsairLinkController.exe` (pide permisos de administrador para hablar con el hardware).
-3. Requisitos: Windows 10/11 y el runtime de [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (ya viene con Windows 11). Para fondos de vídeo en la LCD: `winget install Gyan.FFmpeg`.
+1. Descarga `CorsairLinkController-Setup-<versión>.exe` de [Releases](https://github.com/SegadFirst/CorsairLinkController/releases/latest) y ejecútalo.
+2. El instalador deja **todo listo**: la app con su propio .NET (no hace falta instalar nada más), el componente WebView2 de Microsoft si te falta (lo descarga y solo lo ejecuta si está firmado por Microsoft), el arranque con Windows (opcional) y **ffmpeg** para los fondos de vídeo de la LCD (opcional, con winget). Crea el acceso directo y el desinstalador.
+3. Abre la app. En el primer arranque, si no hay Fan Control, crea unas curvas por defecto (CPU, GPU, líquido) y te ofrece cada ventilador que encuentre.
 
-Las siguientes versiones las instala la propia app (Ajustes → Buscar actualizaciones).
+Pide permisos de administrador porque controla el hardware. Las versiones siguientes las instala la propia app (Ajustes → Buscar actualizaciones). Si prefieres sin instalador, `CorsairLinkController-<versión>.zip` es la misma app para descomprimir donde quieras.
 
 ## Si vienes de Fan Control o de iCUE
 - **Cierra Fan Control del todo** antes de abrir la app: los dos competirían por los ventiladores. La app te avisa y puede desactivar su arranque con Windows.
@@ -30,9 +30,9 @@ Todo se guarda en `C:\ProgramData\FanControl.CorsairLink` (el nombre viene de la
 ```powershell
 dotnet build src/CorsairLinkController.sln -c Release
 dotnet test test/CorsairLink.Tests
-dotnet publish src/CorsairLink.Controller -c Release -o publish
+.\installer\build.ps1        # publica la app autocontenida y genera releases\<versión>\ (zip + instalador)
 ```
-Requiere el SDK de .NET 8. Una release se publica subiendo a GitHub el zip de `publish` como `CorsairLinkController-<versión>.zip` con la etiqueta `v<versión>`; la versión se sube en `src/CorsairLink.Controller/CorsairLink.Controller.csproj`.
+Requiere el SDK de .NET 8 y [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`). Para publicar una release: sube a GitHub el `.zip` (lo usa el actualizador) y el `-Setup-.exe`, con la etiqueta `v<versión>`; la versión se sube en `src/CorsairLink.Controller/CorsairLink.Controller.csproj`.
 
 ## Créditos
 El protocolo de los dispositivos Corsair parte del trabajo de código abierto de Evan Mulawski, [FanControl.CorsairLink](https://github.com/EvanMulawski/FanControl.CorsairLink), y de [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) para la pantalla LCD. Esta app no está afiliada a Corsair.

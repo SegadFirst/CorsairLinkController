@@ -9,9 +9,23 @@ internal static class Program
     private static ControllerService? _service;
 
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+
+        // used by the installer: register the start-with-Windows task and leave
+        if (args.Contains("--enable-startup", StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                AutoStart.Enable();
+                return 0;
+            }
+            catch
+            {
+                return 1;
+            }
+        }
 
         using var single = new Mutex(true, @"Global\CorsairLinkController", out var first);
         if (!first)
@@ -112,7 +126,17 @@ internal static class Program
             return existing;
         }
 
-        var source = AppPaths.FindFanControlConfig() ?? throw new FileNotFoundException("No encuentro la configuración actual de FanControl para importar las curvas.");
+        var source = AppPaths.FindFanControlConfig();
+        if (source is null)
+        {
+            // a fresh install (no Fan Control to import from): start with sensible curves; the fans found
+            // are offered one by one in the app, with the first curve suggested
+            var fresh = FanConfig.CreateDefault();
+            fresh.Save(AppPaths.FanConfigPath);
+            logger.Info("Import", $"No Fan Control configuration found: created the default curves in {AppPaths.FanConfigPath}");
+            return fresh;
+        }
+
         var config = FanControlImporter.Import(source, out var notes);
         foreach (var note in notes)
         {
