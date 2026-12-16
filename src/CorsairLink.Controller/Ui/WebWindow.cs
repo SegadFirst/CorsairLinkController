@@ -130,6 +130,15 @@ public sealed class WebWindow : Form
                     Post(VersionMessage());
                     break;
 
+                case "setPerf":
+                    _service.ApplyPerformance(new PerformanceSettings
+                    {
+                        SensorSeconds = msg["sensorSeconds"]?.GetValue<int>() ?? _service.Performance.SensorSeconds,
+                        LightingFps = msg["lightingFps"]?.GetValue<int>() ?? _service.Performance.LightingFps,
+                    });
+                    Post(PerfMessage());
+                    break;
+
                 case "checkUpdate":
                     _ = CheckUpdateAsync();
                     break;
@@ -405,6 +414,17 @@ public sealed class WebWindow : Form
         BeginInvoke(() => Post(new { type = "updateChecked", update = info, version = Updater.CurrentText, lastChecked = Updater.LastChecked }));
     }
 
+    private object PerfMessage() => new
+    {
+        type = "perf",
+        sensorSeconds = _service.Performance.SensorSeconds,
+        lightingFps = _service.Performance.LightingFps,
+        minFps = PerformanceSettings.MinLightingFps,
+        maxFps = PerformanceSettings.MaxLightingFps,
+        forced = _service.ForcedFastSensors,
+        hardware = _service.ReadableHardware,
+    };
+
     private static object VersionMessage() => new
     {
         type = "version",
@@ -443,6 +463,7 @@ public sealed class WebWindow : Form
     {
         _lighting = LightingFile.Load(LightingFile.ReadZones());
         var fansJson = JsonNode.Parse(_service.EditableConfig().ToJson());
+        Post(PerfMessage());
         Post(new { type = "init", fans = fansJson, lighting = LightingToDto(_lighting), profiles = ProfileStore.List(), gradients = GradientStore.ToDto(), gpuRgb = _service.GpuRgbModel, startup = AutoStart.State(), lcd = LcdDto() });
     }
 

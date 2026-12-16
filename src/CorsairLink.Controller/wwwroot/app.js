@@ -45,6 +45,7 @@ bridge.on(msg => {
     case 'lcd': S.lcd = msg.lcd; renderLcd(); break;
     case 'lcdPreview': lcdState(msg.state); lcdAnim(msg.anim); break;
     case 'lcdMedia': lcdOnMedia(msg); break;
+    case 'perf': S.perf = msg; renderPerf(); break;
     case 'lcdLayouts': lcdOnLayouts(msg); break;
     case 'lcdRendered': lcdOnRendered(msg); break;
     case 'startup': S.startup = msg.startup; renderStartup(); break;
@@ -102,6 +103,27 @@ $('#ver').onclick = () => show('settings');
 function checkUpdateNow() { if (checkingUpdate) return; checkingUpdate = true; toast('Buscando actualizaciones…'); bridge.send({ type: 'checkUpdate' }); }
 
 /* ---------------- settings view ---------------- */
+/* ---------------- performance (Settings) ---------------- */
+function renderPerf() {
+  const p = S.perf, c = $('#perfCard'); if (!p || !c) return;
+  const forced = p.forced?.length ? p.forced.join(' y ') : 'ninguno';
+  const slowable = (p.hardware || []).filter(h => !(p.forced || []).includes(h));
+  c.innerHTML = `<div class="label">Rendimiento</div>
+    <div class="sub" style="margin:2px 0 8px">Menos lecturas y menos fotogramas gastan menos CPU. Los valores por defecto (1 s y 20 fps) ya son muy ligeros.</div>
+    <div class="knob"><div class="label">Lectura de sensores de CPU y GPU</div><output id="o-perfSens"></output><input type="range" id="perfSens" min="1" max="5" step="1" value="${p.sensorSeconds}"></div>
+    <div class="flow ${p.sensorSeconds > 1 && !slowable.length ? 'bad' : ''}" style="margin:8px 0 14px">
+      <b>El radiador no se toca:</b> los ventiladores y la bomba del iCUE LINK, y el líquido, se leen siempre cada segundo.
+      Ahora mismo se leen cada segundo por alimentar al radiador: <b>${esc(forced)}</b>.
+      ${slowable.length ? `Con este ajuste solo se alargaría la lectura de: <b>${esc(slowable.join(', '))}</b>.` : '<b>Con tu configuración actual este ajuste no ahorra nada</b>, porque todo lo que se lee influye en el radiador.'}
+      Si la temperatura pasa de 75 °C o salta 3 °C, todo vuelve a leerse cada segundo.</div>
+    <div class="knob"><div class="label">Fotogramas por segundo de las luces (máximo)</div><output id="o-perfFps"></output><input type="range" id="perfFps" min="${p.minFps}" max="${p.maxFps}" step="1" value="${p.lightingFps}"></div>
+    <div class="sub" style="margin:8px 0 0">Las animaciones de la pantalla LCD tienen su propio ajuste en el editor de diseños.</div>`;
+  knob($('#perfSens'), $('#o-perfSens'), v => v === 1 ? 'cada 1 s (normal)' : `cada ${v} s`);
+  knob($('#perfFps'), $('#o-perfFps'), v => `${v} fps`);
+  $('#perfSens').addEventListener('change', e => bridge.send({ type: 'setPerf', sensorSeconds: +e.target.value }));
+  $('#perfFps').addEventListener('change', e => bridge.send({ type: 'setPerf', lightingFps: +e.target.value }));
+}
+
 function renderSettings() {
   const a = S.app, c = $('#updateCard'); if (!a || !c) return;
   const when = a.lastChecked ? 'Última comprobación: ' + new Date(a.lastChecked).toLocaleString('es-ES') : 'Aún sin comprobar';
@@ -123,6 +145,7 @@ function renderSettings() {
   $('#openData').onclick = () => bridge.send({ type: 'openData' });
   $('#openLog').onclick = () => bridge.send({ type: 'openLog' });
   $('#openRepo').onclick = () => bridge.send({ type: 'openRepo' });
+  renderPerf();
 }
 
 /* ---------------- helpers ---------------- */

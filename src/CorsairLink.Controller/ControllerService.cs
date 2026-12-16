@@ -83,6 +83,34 @@ public sealed class ControllerService : IDisposable
     }
     public LcdService Lcd => _lcd;
 
+    // --- resource settings ---
+    private readonly PhaseTimings _timings = new();
+    private PerformanceSettings _perf = new();
+
+    public PerformanceSettings Performance => _perf;
+
+    /// <summary>CPU/GPU hardware that is always read every second because it feeds the radiator (LINK fans and pump).</summary>
+    public IReadOnlyList<string> ForcedFastSensors => _sensors.ForcedFastHardware();
+
+    public IReadOnlyList<string> ReadableHardware => _sensors.ReadableHardware();
+
+    private void UpdateFastSensors(FanConfig config) =>
+        _sensors.SetFastSensors(config.SensorsUsedBy(c => c.Device == DeviceKind.Link));
+
+    public void ApplyPerformance(PerformanceSettings settings)
+    {
+        settings.Normalized().Save();
+        var fpsChanged = settings.LightingFps != _perf.LightingFps;
+        _perf = settings;
+        _sensors.SlowSeconds = settings.SensorSeconds;
+        LightingGroup.GlobalFpsCap = settings.LightingFps;
+        _logger.Info("Perf", $"Settings: CPU/GPU sensors every {settings.SensorSeconds} s (radiator sensors every second), lighting up to {settings.LightingFps} fps.");
+        if (fpsChanged)
+        {
+            ReloadLighting(); // the renderers take their frame interval when they are created
+        }
+    }
+
     private double? LiquidTemperature() =>
         _sensors.Get("corsair/link/temperature/14") ?? _sensors.All().Where(s => s.Id.StartsWith("corsair/link/temperature/", StringComparison.OrdinalIgnoreCase)).Select(s => s.Value).FirstOrDefault();
 
@@ -126,6 +154,11 @@ public sealed class ControllerService : IDisposable
         _lightingConfig = lighting;
         _devices = CorsairDevices.Connect(logger, lighting);
         _sensors = new SensorHub(logger);
+        _sensors.Timings = _timings;
+        _perf = PerformanceSettings.Load();
+        _sensors.SlowSeconds = _perf.SensorSeconds;
+        LightingGroup.GlobalFpsCap = _perf.LightingFps;
+        UpdateFastSensors(config);
         _sensors.SetCorsairDevices(_devices);
 
         foreach (var control in config.Controls.Where(c => c.Enabled && c.Device != DeviceKind.Gpu && Find(c.Device) is null))
@@ -197,6 +230,7 @@ public sealed class ControllerService : IDisposable
         var engine = new Engine(config);
         engine.SeedFrom(_engine);
         _engine = engine;
+        UpdateFastSensors(config);
         _guardian = new Guardian(config.Guardian) { ManualBeast = _manualBeast };
         _logger.Info(LOG, $"Fan configuration applied: {config.Controls.Count} controls, {config.Curves.Count} curves.");
         return errors;
@@ -211,7 +245,13 @@ public sealed class ControllerService : IDisposable
         {
             try
             {
+                var tickMark = PhaseTimings.Now();
                 Tick(clock.Elapsed.TotalSeconds);
+                _timings.Add("tick", tickMark);
+                if (_timings.TryReport(TimeSpan.FromSeconds(60)) is { } line)
+                {
+                    _logger.Info("Perf", line);
+                }
             }
             catch (Exception ex)
             {
@@ -232,8 +272,11 @@ public sealed class ControllerService : IDisposable
 
     private void Tick(double now)
     {
+        var phase = PhaseTimings.Now();
         _sensors.Update();
         ApplyTemperatureLighting();
+        _timings.Add("sensors", phase);
+        phase = PhaseTimings.Now();
         var engine = _engine;
         var outputs = engine.Tick(_sensors, now);
 
@@ -267,6 +310,8 @@ public sealed class ControllerService : IDisposable
         }
 
     Apply:
+        _timings.Add("engine", phase);
+        phase = PhaseTimings.Now();
         ReconnectUnhealthyDevices();
         DiscoverMissingDevices();
 
@@ -370,6 +415,8 @@ public sealed class ControllerService : IDisposable
             }
         }
 
+        _timings.Add("apply", phase);
+        phase = PhaseTimings.Now();
         foreach (var device in _devices)
         {
             try
@@ -383,8 +430,11 @@ public sealed class ControllerService : IDisposable
             }
         }
 
+        _timings.Add("refresh", phase);
+        phase = PhaseTimings.Now();
         _status = BuildStatus(outputs, engine);
         _study.Log(_status, _sensors, _study.EmergencyActive);
+        _timings.Add("status", phase);
 
         if (!_sensorsPublished)
         {

@@ -31,6 +31,42 @@ public sealed class FanConfig
     public static FanConfig Load(string path) => Parse(File.ReadAllText(path));
 
     /// <summary>
+    /// Sensor ids read by the curves (through mixes too) of the enabled controls that match <paramref name="control"/>.
+    /// Used to know which sensors must be read every second (those that drive the radiator fans and the pump).
+    /// </summary>
+    public HashSet<string> SensorsUsedBy(Func<ControlConfig, bool> control)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Walk(string? name)
+        {
+            var curve = name is null ? null : Curves.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (curve is null || !visited.Add(curve.Name))
+            {
+                return;
+            }
+
+            if (curve.Type == CurveType.Graph && curve.Source is not null)
+            {
+                result.Add(curve.Source);
+            }
+
+            foreach (var child in curve.Curves)
+            {
+                Walk(child);
+            }
+        }
+
+        foreach (var c in Controls.Where(c => c.Enabled && control(c)))
+        {
+            Walk(c.Curve);
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Curves for a new installation, driven by the automatic sensors ("auto:cpu", "auto:gpu", "auto:liquid"), and no
     /// controls: each fan the app finds is offered in the interface and starts on the first curve.
     /// </summary>

@@ -3,6 +3,7 @@ using Engine = CorsairLink.FanEngine.FanEngine;
 
 namespace CorsairLink.Tests.FanEngineTests;
 
+[Collection("GlobalLighting")]
 public class FanEngineTests
 {
     private sealed class Temps : ITemperatureSource

@@ -122,6 +122,47 @@ public sealed class SensorHub : ITemperatureSource, IDisposable
 
     public void SetCorsairDevices(IReadOnlyList<CorsairDevice> devices) => _corsair = devices;
 
+    // --- how often each LibreHardwareMonitor hardware (CPU, GPU) is read ---
+
+    private sealed class HwState
+    {
+        public Dictionary<string, (string Name, double? Value)> Values = new(StringComparer.OrdinalIgnoreCase);
+        public DateTime LastUpdate = DateTime.MinValue;
+        public double? LastMax;
+        public DateTime FastUntil = DateTime.MinValue;
+    }
+
+    private readonly Dictionary<IHardware, HwState> _hwState = new();
+    private volatile HashSet<string> _fastSensors = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Seconds between reads of CPU/GPU hardware that does not feed the radiator (1 = every tick).</summary>
+    public int SlowSeconds { get; set; } = 1;
+
+    public PhaseTimings? Timings { get; set; }
+
+    /// <summary>Sensors that must be read every second (they drive the radiator fans and the pump).</summary>
+    public void SetFastSensors(IEnumerable<string> ids) => _fastSensors = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+
+    private bool IsForcedFast(IHardware hw)
+    {
+        var prefix = hw.Identifier + "/";
+        return _fastSensors.Any(id => id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ShortName(IHardware hw) => hw.HardwareType switch
+    {
+        HardwareType.Cpu => "cpu",
+        HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel => "gpu",
+        _ => hw.HardwareType.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>Names of the hardware read every second because it feeds the radiator (for the Settings page).</summary>
+    public IReadOnlyList<string> ForcedFastHardware() =>
+        _computer.Hardware.Where(IsForcedFast).Select(h => ShortName(h).ToUpperInvariant()).Distinct().ToList();
+
+    public IReadOnlyList<string> ReadableHardware() =>
+        _computer.Hardware.Select(h => ShortName(h).ToUpperInvariant()).Distinct().ToList();
+
     private IHardware? NvidiaGpu => _computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.GpuNvidia);
 
     // NVIDIA fan sensors, looked up again only when the card's sensor list changes
@@ -231,26 +272,58 @@ public sealed class SensorHub : ITemperatureSource, IDisposable
         _gpuApplied.Clear();
     }
 
-    /// <summary>Reads CPU/GPU hardware (call once per tick, before the curves).</summary>
+    /// <summary>
+    /// Reads CPU/GPU hardware (call once per tick, before the curves). Hardware that does not feed the radiator is read
+    /// every <see cref="SlowSeconds"/> seconds, but every second again while it is hot (75 °C or more) or its temperature jumps.
+    /// </summary>
     public void Update()
     {
+        var now = DateTime.UtcNow;
         var fresh = new Dictionary<string, (string Name, double? Value)>(_values.Count + 8, StringComparer.OrdinalIgnoreCase);
 
         foreach (var hw in _computer.Hardware)
         {
-            try
+            if (!_hwState.TryGetValue(hw, out var state))
             {
-                hw.Update();
-                Collect(hw, fresh);
-                foreach (var sub in hw.SubHardware)
-                {
-                    sub.Update();
-                    Collect(sub, fresh);
-                }
+                _hwState[hw] = state = new HwState();
             }
-            catch
+
+            var due = SlowSeconds <= 1 || IsForcedFast(hw) || now < state.FastUntil || (now - state.LastUpdate).TotalSeconds >= SlowSeconds - 0.25;
+            if (due)
             {
-                // a hardware read error leaves its sensors missing (fail-safe)
+                var mark = PhaseTimings.Now();
+                var values = new Dictionary<string, (string Name, double? Value)>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    hw.Update();
+                    Collect(hw, values);
+                    foreach (var sub in hw.SubHardware)
+                    {
+                        sub.Update();
+                        Collect(sub, values);
+                    }
+                }
+                catch
+                {
+                    values.Clear(); // a hardware read error leaves its sensors missing (fail-safe)
+                }
+
+                Timings?.Add("sensors." + ShortName(hw), mark);
+                state.Values = values;
+                state.LastUpdate = now;
+
+                var max = values.Values.Where(v => v.Value is not null).Select(v => v.Value!.Value).DefaultIfEmpty(double.NaN).Max();
+                if (!double.IsNaN(max) && (max >= 75 || (state.LastMax is double previous && Math.Abs(max - previous) >= 3)))
+                {
+                    state.FastUntil = now + TimeSpan.FromSeconds(10);
+                }
+
+                state.LastMax = double.IsNaN(max) ? null : max;
+            }
+
+            foreach (var kv in state.Values)
+            {
+                fresh[kv.Key] = kv.Value;
             }
         }
 

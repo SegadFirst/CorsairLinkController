@@ -67,6 +67,9 @@ public sealed class LightingGroup
 {
     public const int DefaultFps = 20;
     public const int MaxFps = 30;
+
+    /// <summary>Upper limit of every group's frame rate (the Performance setting).</summary>
+    public static int GlobalFpsCap { get; set; } = MaxFps;
     public const double DefaultRainbowPeriodSeconds = 6;
     public const double DefaultBreathingPeriodSeconds = 4;
 
@@ -163,7 +166,9 @@ public sealed class LightingGroup
     /// Animated without an explicit fps: just enough for the cycle to look smooth, so slow effects
     /// (a 15-30 s color cycle) don't send 20 USB frames a second.
     /// </summary>
-    public int EffectiveFps
+    public int EffectiveFps => Math.Min(UncappedFps, Math.Max(1, GlobalFpsCap));
+
+    private int UncappedFps
     {
         get
         {

@@ -2,6 +2,7 @@ using CorsairLink.Lighting;
 
 namespace CorsairLink.Tests.Lighting;
 
+[Collection("GlobalLighting")]
 public class LightingRendererTests
 {
     private static readonly RgbColor Orange = new(255, 128, 0);
