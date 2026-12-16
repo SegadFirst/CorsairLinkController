@@ -79,6 +79,7 @@
       case 'lcdRender': send({ type: 'lcdRendered', seq: m.seq, image: 'lcd-sample.jpg' }); break;
       case 'lcdSaveLayout': { const i = lcdLayouts.findIndex(l => l.name === (m.oldName ?? m.layout.name)); if (i >= 0) lcdLayouts[i] = m.layout; else lcdLayouts.push(m.layout); send({ type: 'lcdLayouts', layouts: lcdLayouts, saved: m.layout.name }); break; }
       case 'lcdDeleteLayout': lcdLayouts = lcdLayouts.filter(l => l.name !== m.name); send({ type: 'lcdLayouts', layouts: lcdLayouts }); break;
+      case 'lcdPickMedia': send({ type: 'lcdMedia', path: m.folder ? 'C:\\Fondos\\frames' : 'C:\\Fondos\\fondo.mp4' }); break;
       case 'lcdPreview': send({ type: 'lcdPreview', image: 'lcd-sample.jpg', state: 'on' }); break;
       case 'autostart': startup.enabled = m.on; send({ type: 'startup', startup, lcd }); break;
       case 'fanControlStartup': startup.fanControl = m.on ? 'enabled' : 'disabled'; send({ type: 'startup', startup, lcd }); break;

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Drawing;
 using System.Text.Json;
 using CorsairLink.LightingUi;
 
@@ -74,6 +76,7 @@ public sealed class LcdService : IDisposable
         }
 
         _logger.Info(LOG, Model is null ? "No LCD screen found." : $"{Model} found (screen {(_settings.Enabled ? "on" : "off until enabled")}).");
+        _lastUsed = _live;
         _thread = new Thread(Run) { IsBackground = true, Name = "LCD", Priority = ThreadPriority.BelowNormal };
         _thread.Start();
     }
@@ -97,7 +100,7 @@ public sealed class LcdService : IDisposable
         {
             try
             {
-                return RenderCached(_settings.Layout); // usually the cached JPEG of this second
+                return RenderCurrent(_settings.Layout); // usually the cached JPEG of this second, or the animation's current frame
             }
             catch
             {
@@ -126,6 +129,218 @@ public sealed class LcdService : IDisposable
             _lastImage = image;
             _lastKey = key;
             return image;
+        }
+    }
+
+    // ------------------------------------------------ animated backgrounds
+
+    /// <summary>One animation being loaded or played: the live screen has one slot, the editor preview another.</summary>
+    private sealed class AnimSlot
+    {
+        public string? Key;
+        public LcdAnimation? Anim;
+        public CancellationTokenSource? Cts;
+        public string Status = string.Empty;
+        public string? Stamp;
+        public DateTime StampAt;
+    }
+
+    private readonly object _animLock = new();
+    private readonly AnimSlot _live = new();
+    private readonly AnimSlot _previewSlot = new();
+    private AnimSlot _lastUsed;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private Bitmap? _overlay;
+    private string? _overlayKey;
+
+    /// <summary>What the animation is doing (preparing, ready, error) for the editor; empty for still backgrounds.</summary>
+    public string AnimationStatus
+    {
+        get
+        {
+            lock (_animLock)
+            {
+                return _lastUsed.Status;
+            }
+        }
+    }
+
+    private static string StampOf(string path)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            return Directory.Exists(full) ? $"d{Directory.GetLastWriteTimeUtc(full).Ticks}"
+                : File.Exists(full) ? $"f{new FileInfo(full).Length}-{File.GetLastWriteTimeUtc(full).Ticks}" : "missing";
+        }
+        catch
+        {
+            return "invalid";
+        }
+    }
+
+    /// <summary>
+    /// The ready animation of a layout, or null while it is being prepared (the screen then shows the layers over black)
+    /// or when the layout has no animated background. Preparing runs on a worker thread, once per source.
+    /// </summary>
+    private LcdAnimation? GetAnimation(LcdLayout layout, AnimSlot slot)
+    {
+        lock (_animLock)
+        {
+            _lastUsed = slot;
+            var bg = layout.Background;
+            if (bg.Type != "animation" || string.IsNullOrWhiteSpace(bg.Image))
+            {
+                Drop(slot);
+                return null;
+            }
+
+            var fps = Math.Clamp(bg.Fps, 1, 30);
+            var seconds = Math.Clamp(bg.MaxSeconds, 1, 300);
+            if (slot.Stamp is null || DateTime.UtcNow - slot.StampAt > TimeSpan.FromSeconds(2))
+            {
+                slot.Stamp = StampOf(bg.Image);
+                slot.StampAt = DateTime.UtcNow;
+            }
+
+            var key = $"{bg.Image}|{fps}|{seconds}|{slot.Stamp}";
+            if (key == slot.Key)
+            {
+                return slot.Anim;
+            }
+
+            // the editor preview reuses what the screen already has
+            if (slot == _previewSlot && _live.Key == key && _live.Anim is { } shared)
+            {
+                slot.Key = key;
+                slot.Anim = shared;
+                slot.Status = _live.Status;
+                return shared;
+            }
+
+            slot.Cts?.Cancel();
+            var cts = slot.Cts = new CancellationTokenSource();
+            slot.Key = key;
+            slot.Anim = null;
+            slot.Status = "Preparando la animación…";
+            var path = bg.Image;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var anim = LcdAnimationLoader.Load(path, fps, seconds, text =>
+                    {
+                        lock (_animLock)
+                        {
+                            if (slot.Key == key)
+                            {
+                                slot.Status = text;
+                            }
+                        }
+                    }, cts.Token);
+                    lock (_animLock)
+                    {
+                        if (slot.Key == key)
+                        {
+                            slot.Anim = anim;
+                            slot.Status = $"Lista · {anim.Count} fotogramas · {anim.Duration:0.#} s · {anim.Bytes / 1048576.0:0.#} MB";
+                        }
+                    }
+
+                    _logger.Info(LOG, $"Animation ready: {path} ({anim.Count} frames, {anim.Duration:0.#} s, {anim.Bytes / 1048576.0:0.#} MB).");
+                }
+                catch (OperationCanceledException)
+                {
+                    // replaced by another source
+                }
+                catch (Exception ex)
+                {
+                    lock (_animLock)
+                    {
+                        if (slot.Key == key)
+                        {
+                            slot.Status = "Error: " + ex.Message;
+                        }
+                    }
+
+                    _logger.Warning(LOG, $"Could not prepare the animation {path}.", ex);
+                }
+            });
+            return null;
+        }
+    }
+
+    private void Drop(AnimSlot slot)
+    {
+        if (slot.Key is null)
+        {
+            return;
+        }
+
+        slot.Cts?.Cancel();
+        slot.Cts = null;
+        slot.Key = null;
+        slot.Anim = null;
+        slot.Status = string.Empty;
+        if (slot == _live)
+        {
+            _overlay?.Dispose();
+            _overlay = null;
+            _overlayKey = null;
+        }
+    }
+
+    /// <summary>The image for the screen now: the animation's current frame (with the layers on top) or the still design.</summary>
+    private byte[] RenderCurrent(string layoutName)
+    {
+        var layout = CurrentLayout(layoutName);
+        if (layout.Background.Type == "animation" && GetAnimation(layout, _live) is { } anim)
+        {
+            return RenderFrame(layout, layoutName, anim);
+        }
+
+        return RenderCached(layoutName);
+    }
+
+    private byte[] RenderFrame(LcdLayout layout, string layoutName, LcdAnimation anim)
+    {
+        lock (_renderLock)
+        {
+            var frame = anim.FrameAt(_clock.Elapsed.TotalSeconds);
+            if (!LcdLayoutRenderer.HasOverlay(layout))
+            {
+                return frame;
+            }
+
+            // the layers are drawn once per change of values (about once a second) and laid over every frame
+            var values = _values();
+            var key = ValuesKey(layoutName, values);
+            if (_overlay is null || key != _overlayKey)
+            {
+                _overlay?.Dispose();
+                _overlay = LcdLayoutRenderer.RenderOverlay(layout, values);
+                _overlayKey = key;
+            }
+
+            return LcdLayoutRenderer.ComposeJpeg(frame, _overlay);
+        }
+    }
+
+    private long _statFrames;
+    private double _statMs;
+    private long _statStart = Stopwatch.GetTimestamp();
+
+    private void RecordFrame(double ms, int targetFps)
+    {
+        _statFrames++;
+        _statMs += ms;
+        var seconds = (Stopwatch.GetTimestamp() - _statStart) / (double)Stopwatch.Frequency;
+        if (seconds >= 60)
+        {
+            _logger.Info(LOG, $"Animation: {_statFrames / seconds:0.0} fps sent (target {targetFps}), {_statMs / _statFrames:0.0} ms per frame (draw + USB).");
+            _statFrames = 0;
+            _statMs = 0;
+            _statStart = Stopwatch.GetTimestamp();
         }
     }
 
@@ -166,13 +381,36 @@ public sealed class LcdService : IDisposable
         while (!_stop.IsSet)
         {
             var settings = _settings;
+            var wait = 1000;
             try
             {
                 if (Model is not null && settings.Enabled && DateTime.UtcNow >= _retryAt)
                 {
                     // the screen still gets a frame every second (it falls back to its own view otherwise),
-                    // but it is only drawn again when something on it changed
-                    Send(settings, RenderCached(settings.Layout));
+                    // but it is only drawn again when something on it changed; an animation plays at its own rate
+                    var started = Stopwatch.GetTimestamp();
+                    Send(settings, RenderCurrent(settings.Layout));
+                    var layout = CurrentLayout(settings.Layout);
+                    if (layout.Background.Type == "animation")
+                    {
+                        var fps = Math.Clamp(layout.Background.Fps, 1, 30);
+                        var elapsed = (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;
+                        LcdAnimation? anim;
+                        lock (_animLock)
+                        {
+                            anim = _live.Anim;
+                        }
+
+                        if (anim is null)
+                        {
+                            wait = 500; // still preparing: look again soon
+                        }
+                        else if (anim.Count > 1)
+                        {
+                            wait = Math.Max(1, (int)(1000.0 / fps - elapsed));
+                            RecordFrame(elapsed, fps);
+                        }
+                    }
                 }
                 else if (!settings.Enabled && _screen is not null)
                 {
@@ -193,7 +431,7 @@ public sealed class LcdService : IDisposable
                 }
             }
 
-            WaitHandle.WaitAny([_stop.WaitHandle, _wake], 1000);
+            WaitHandle.WaitAny([_stop.WaitHandle, _wake], wait);
         }
 
         ReleaseScreen();
@@ -223,6 +461,18 @@ public sealed class LcdService : IDisposable
     {
         lock (_renderLock)
         {
+            if (layout.Background.Type == "animation" && GetAnimation(layout, _previewSlot) is { } anim)
+            {
+                var frame = anim.FrameAt(_clock.Elapsed.TotalSeconds);
+                if (!LcdLayoutRenderer.HasOverlay(layout))
+                {
+                    return frame;
+                }
+
+                using var overlay = LcdLayoutRenderer.RenderOverlay(layout, _values());
+                return LcdLayoutRenderer.ComposeJpeg(frame, overlay);
+            }
+
             return LcdLayoutRenderer.RenderJpeg(layout, _values());
         }
     }
@@ -273,5 +523,10 @@ public sealed class LcdService : IDisposable
     {
         _stop.Set();
         _thread.Join(TimeSpan.FromSeconds(3));
+        lock (_animLock)
+        {
+            Drop(_live);
+            Drop(_previewSlot);
+        }
     }
 }

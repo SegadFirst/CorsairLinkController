@@ -270,7 +270,7 @@ public sealed class WebWindow : Form
                     var layout = msg["layout"] is { } node ? LcdLayouts.Parse(node.ToJsonString()) : null;
                     if (layout is not null)
                     {
-                        Post(new { type = "lcdRendered", seq = msg["seq"]?.GetValue<int>() ?? 0, image = "data:image/jpeg;base64," + Convert.ToBase64String(_service.Lcd.Preview(layout)) });
+                        Post(new { type = "lcdRendered", seq = msg["seq"]?.GetValue<int>() ?? 0, image = "data:image/jpeg;base64," + Convert.ToBase64String(_service.Lcd.Preview(layout)), anim = _service.Lcd.AnimationStatus });
                     }
 
                     break;
@@ -323,8 +323,34 @@ public sealed class WebWindow : Form
                 }
 
                 case "lcdPreview":
-                    Post(new { type = "lcdPreview", image = _service.Lcd.LastImage is { } img ? "data:image/jpeg;base64," + Convert.ToBase64String(img) : null, state = _service.Lcd.State });
+                    Post(new { type = "lcdPreview", image = _service.Lcd.LastImage is { } img ? "data:image/jpeg;base64," + Convert.ToBase64String(img) : null, state = _service.Lcd.State, anim = _service.Lcd.AnimationStatus });
                     break;
+
+                case "lcdPickMedia":
+                {
+                    string? picked = null;
+                    if (msg["folder"]?.GetValue<bool>() == true)
+                    {
+                        using var folder = new FolderBrowserDialog { Description = "Carpeta con las imágenes de la animación (se usan por orden de nombre)", UseDescriptionForTitle = true };
+                        picked = folder.ShowDialog(this) == DialogResult.OK ? folder.SelectedPath : null;
+                    }
+                    else
+                    {
+                        using var file = new OpenFileDialog
+                        {
+                            Title = "Animación para la pantalla",
+                            Filter = "GIF y vídeos|*.gif;*.mp4;*.m4v;*.mov;*.mkv;*.webm;*.avi;*.wmv;*.mpg;*.mpeg|Todos los archivos|*.*",
+                        };
+                        picked = file.ShowDialog(this) == DialogResult.OK ? file.FileName : null;
+                    }
+
+                    if (picked is not null)
+                    {
+                        Post(new { type = "lcdMedia", path = picked });
+                    }
+
+                    break;
+                }
 
                 case "reinit":
                     SendInit();

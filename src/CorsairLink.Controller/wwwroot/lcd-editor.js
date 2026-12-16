@@ -24,7 +24,7 @@ function newLayer(type) {
 function uniqueLayerName(base) { const names = new Set(E.draft.layers.map(l => l.name)); let n = base, i = 2; while (names.has(n)) n = `${base} ${i++}`; return n; }
 /* fill in anything a hand-written file left out, so the panel always has values */
 function normalize(layout) {
-  layout.background = { type: 'solid', colors: ['#07080d'], angle: 90, image: null, dim: 0, halos: [], ...(layout.background || {}) };
+  layout.background = { type: 'solid', colors: ['#07080d'], angle: 90, image: null, fps: 15, maxSeconds: 30, dim: 0, halos: [], ...(layout.background || {}) };
   layout.layers = (layout.layers || []).map(l => {
     const t = l.type in LT ? l.type : 'text';
     const d = { ...clone(LCD_DEF.common), ...clone(LCD_DEF.textStyle), ...clone(LCD_DEF.arc), ...clone(LCD_DEF.card) };
@@ -44,7 +44,10 @@ function lcdOnLayouts(msg) {
   if (msg.saved || !E.draft || !E.layouts.some(l => l.name === E.name)) openLayout(want, true);
   else fillPicker();
 }
-function lcdOnRendered(msg) { if (msg.seq >= E.shown) { E.shown = msg.seq; $('#lcdImg').src = msg.image; } E.pending = false; }
+function lcdOnRendered(msg) { if (msg.seq >= E.shown) { E.shown = msg.seq; $('#lcdImg').src = msg.image; } E.pending = false; if (msg.anim !== undefined) lcdAnim(msg.anim); }
+/* status of the animated background (preparing / ready / error) */
+function lcdAnim(text) { const n = $('#lcdAnimStatus'); if (n) { n.textContent = text || ''; n.classList.toggle('bad', /^Error/.test(text || '')); } }
+function lcdOnMedia(msg) { if (!msg.path || E.draft?.background.type !== 'animation') return; change(() => { E.draft.background.image = msg.path; }, {}); renderProps(); }
 function lcdState(state) {
   $('#lcdState').textContent = !S.lcd?.enabled ? 'La pantalla muestra su vista normal' : state === 'error' ? 'Error al escribir · reintentando en 30 s' : '';
 }
@@ -140,7 +143,7 @@ function renderLayers() {
     li.onkeydown = e => { if (e.key === 'Enter') select(i); };
     list.append(li);
   });
-  const bg = el('li', { 'aria-selected': String(E.sel === -1), tabindex: '0' }, `<span class="ib">▣</span><span class="nm">Fondo</span><span class="ty">${esc({ solid: 'Color', linear: 'Degradado', radial: 'Radial', image: 'Imagen' }[E.draft.background.type] ?? '')}</span>`);
+  const bg = el('li', { 'aria-selected': String(E.sel === -1), tabindex: '0' }, `<span class="ib">▣</span><span class="nm">Fondo</span><span class="ty">${esc({ solid: 'Color', linear: 'Degradado', radial: 'Radial', image: 'Imagen', animation: 'Animación' }[E.draft.background.type] ?? '')}</span>`);
   bg.onclick = () => select(-1); bg.onkeydown = e => { if (e.key === 'Enter') select(-1); };
   list.append(bg);
 }
@@ -350,16 +353,33 @@ function renderProps() {
     box.append(paintGroup(l, 'Relleno', true));
   }
 }
+function mediaPicker() {
+  const w = el('div', { class: 'row', style: 'gap:8px;justify-content:flex-end' });
+  const file = el('button', { class: 'btn ghost small' }, 'Elegir archivo…'); file.onclick = () => bridge.send({ type: 'lcdPickMedia', folder: false });
+  const dir = el('button', { class: 'btn ghost small' }, 'Elegir carpeta…'); dir.onclick = () => bridge.send({ type: 'lcdPickMedia', folder: true });
+  w.append(file, dir);
+  return row('', w);
+}
+function animHelp() {
+  const d = el('div', { class: 'sub', style: 'margin:0;font-size:11.5px' });
+  d.innerHTML = '<span id="lcdAnimStatus"></span><br>GIF y carpetas de imágenes se usan tal cual; un vídeo se convierte una sola vez con ffmpeg (queda guardado). Los datos del diseño se dibujan encima. Menos fotogramas/s = menos carga del USB.';
+  return d;
+}
 function renderBackground(box) {
   const bg = E.draft.background;
   box.append(el('div', { class: 'label' }, 'Fondo'));
   box.append(group('Diseño', txt(E.draft, 'name', 'Nombre')));
   box.append(group('Fondo',
-    segRow(bg, 'type', 'Tipo', [['solid', 'Color'], ['linear', 'Degradado'], ['radial', 'Radial'], ['image', 'Imagen']], { props: true, list: true }),
+    segRow(bg, 'type', 'Tipo', [['solid', 'Color'], ['linear', 'Degradado'], ['radial', 'Radial'], ['image', 'Imagen'], ['animation', 'Animación']], { props: true, list: true }),
     bg.type === 'linear' ? num(bg, 'angle', 'Ángulo', 0, 360, 5) : null,
     bg.type === 'image' ? txt(bg, 'image', 'Archivo', 'C:\\ruta\\imagen.jpg') : null,
+    bg.type === 'animation' ? txt(bg, 'image', 'Origen', 'GIF, vídeo (mp4…) o carpeta de imágenes') : null,
+    bg.type === 'animation' ? mediaPicker() : null,
+    bg.type === 'animation' ? num(bg, 'fps', 'Fotogramas/s', 1, 30, 1) : null,
+    bg.type === 'animation' ? num(bg, 'maxSeconds', 'Duración máx. (s)', 1, 120, 1) : null,
+    bg.type === 'animation' ? animHelp() : null,
     num(bg, 'dim', 'Oscurecer', 0, 1, 0.05)));
-  if (bg.type !== 'image') box.append(colorList(bg, bg.type === 'solid' ? 'Color' : bg.type === 'radial' ? 'Colores (centro → borde)' : 'Colores', bg.type === 'solid' ? 1 : 10));
+  if (bg.type !== 'image' && bg.type !== 'animation') box.append(colorList(bg, bg.type === 'solid' ? 'Color' : bg.type === 'radial' ? 'Colores (centro → borde)' : 'Colores', bg.type === 'solid' ? 1 : 10));
   const halos = el('div', { class: 'pgrp' }, `<div class="row"><div class="label">Halos de luz</div><button class="btn ghost small" id="addHalo">+ Halo</button></div>`);
   bg.halos.forEach((h, i) => {
     const g = group(`Halo ${i + 1}`, color(h, 'color', 'Color'), num(h, 'x', 'X', -200, 680, 1), num(h, 'y', 'Y', -200, 680, 1), num(h, 'radius', 'Tamaño', 10, 600, 1), num(h, 'intensity', 'Intensidad', 0, 1, 0.01));

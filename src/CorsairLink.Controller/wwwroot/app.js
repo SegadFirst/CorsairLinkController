@@ -43,7 +43,8 @@ bridge.on(msg => {
       updateSaveBar(); break;
     case 'profiles': S.profiles = msg.profiles; renderProfiles(); break;
     case 'lcd': S.lcd = msg.lcd; renderLcd(); break;
-    case 'lcdPreview': lcdState(msg.state); break;
+    case 'lcdPreview': lcdState(msg.state); lcdAnim(msg.anim); break;
+    case 'lcdMedia': lcdOnMedia(msg); break;
     case 'lcdLayouts': lcdOnLayouts(msg); break;
     case 'lcdRendered': lcdOnRendered(msg); break;
     case 'startup': S.startup = msg.startup; renderStartup(); break;

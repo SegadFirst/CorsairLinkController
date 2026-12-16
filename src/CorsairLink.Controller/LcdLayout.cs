@@ -21,11 +21,16 @@ public sealed class LcdLayout
 
 public sealed class LcdBackground
 {
-    /// <summary>solid | linear | radial | image</summary>
+    /// <summary>solid | linear | radial | image | animation</summary>
     public string Type { get; set; } = "solid";
     public List<string> Colors { get; set; } = new() { "#07080d" };
     public float Angle { get; set; } = 90;
+    /// <summary>Picture file (type image) or, for type animation, a GIF, a video (mp4, webm, mov...) or a folder of images.</summary>
     public string? Image { get; set; }
+    /// <summary>Animation: frames per second sent to the screen (videos and folders are converted at this rate).</summary>
+    public int Fps { get; set; } = 15;
+    /// <summary>Animation: longest part of the source that is used, in seconds.</summary>
+    public int MaxSeconds { get; set; } = 30;
     /// <summary>0..1 black veil over the image/gradient.</summary>
     public float Dim { get; set; }
     public List<LcdHalo> Halos { get; set; } = new();
@@ -229,10 +234,15 @@ public static class LcdLayoutRenderer
     public static byte[] RenderJpeg(LcdLayout layout, LcdValues values, int quality = 88)
     {
         using var bmp = Render(layout, values);
+        return EncodeJpeg(bmp, quality);
+    }
+
+    public static byte[] EncodeJpeg(Image image, int quality = 88)
+    {
         using var ms = new MemoryStream();
         using var p = new EncoderParameters(1);
         p.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
-        bmp.Save(ms, Jpeg, p);
+        image.Save(ms, Jpeg, p);
         return ms.ToArray();
     }
 
@@ -240,12 +250,57 @@ public static class LcdLayoutRenderer
     {
         var bmp = new Bitmap(Size, Size, PixelFormat.Format32bppArgb);
         using var g = Graphics.FromImage(bmp);
+        Quality(g);
+        Background(g, layout.Background);
+        DrawOverlay(g, layout, values);
+        return bmp;
+    }
+
+    /// <summary>
+    /// Everything drawn over the background (veil, halos and layers) on a transparent bitmap. With an animated
+    /// background it is drawn once per change of the values and laid over every frame (<see cref="ComposeJpeg"/>).
+    /// </summary>
+    public static Bitmap RenderOverlay(LcdLayout layout, LcdValues values)
+    {
+        var bmp = new Bitmap(Size, Size, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        Quality(g);
+        DrawOverlay(g, layout, values);
+        return bmp;
+    }
+
+    /// <summary>True when something has to be drawn over an animated background frame.</summary>
+    public static bool HasOverlay(LcdLayout layout) =>
+        layout.Background.Dim > 0 || layout.Background.Halos.Count > 0 || layout.Layers.Any(l => l.Visible && l.Opacity > 0);
+
+    /// <summary>A frame JPEG (480x480) with the overlay on top, as a new JPEG.</summary>
+    public static byte[] ComposeJpeg(byte[] frameJpeg, Bitmap? overlay, int quality = 85)
+    {
+        using var frame = Image.FromStream(new MemoryStream(frameJpeg));
+        using var bmp = new Bitmap(Size, Size, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.DrawImage(frame, 0, 0, Size, Size);
+            if (overlay is not null)
+            {
+                g.DrawImage(overlay, 0, 0, Size, Size);
+            }
+        }
+
+        return EncodeJpeg(bmp, quality);
+    }
+
+    private static void Quality(Graphics g)
+    {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
+    }
 
-        Background(g, layout.Background);
+    private static void DrawOverlay(Graphics g, LcdLayout layout, LcdValues values)
+    {
+        Veil(g, layout.Background);
         foreach (var layer in layout.Layers)
         {
             if (!layer.Visible || (layer.Show == "beast" && !values.Beast) || (layer.Show == "normal" && values.Beast) || layer.Opacity <= 0)
@@ -262,8 +317,6 @@ public static class LcdLayoutRenderer
                 // a broken layer never stops the others
             }
         }
-
-        return bmp;
     }
 
     private static void DrawLayer(Graphics g, LcdLayer layer, LcdValues values)
@@ -345,15 +398,23 @@ public static class LcdLayoutRenderer
                 var h = img.Height * scale;
                 g.DrawImage(img, (Size - w) / 2, (Size - h) / 2, w, h);
                 break;
+            case "animation":
+                g.Clear(Color.Black); // frames are laid in by the service; until they are ready the screen is black
+                break;
             default:
                 g.Clear(colors[0]);
                 break;
         }
 
+    }
+
+    /// <summary>Black veil and halos, drawn over the background.</summary>
+    private static void Veil(Graphics g, LcdBackground bg)
+    {
         if (bg.Dim > 0)
         {
             using var veil = new SolidBrush(Color.FromArgb((int)(Math.Clamp(bg.Dim, 0, 1) * 255), Color.Black));
-            g.FillRectangle(veil, rect);
+            g.FillRectangle(veil, new Rectangle(0, 0, Size, Size));
         }
 
         foreach (var halo in bg.Halos)
