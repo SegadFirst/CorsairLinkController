@@ -56,6 +56,8 @@ bridge.on(msg => {
     case 'updateProgress': updProgress(msg); break;
     case 'updateError': updFail(msg.text); break;
     case 'identified': $('#identify').disabled = false; break;
+    case 'colorTest': $('#colorTest').disabled = true; toast(`Prueba de color ${msg.step}/${msg.total}: todas las luces en ${msg.name}`); break;
+    case 'colorTestDone': $('#colorTest').disabled = false; toast('Prueba terminada: tus luces vuelven a su configuración', 'ok'); break;
   }
 });
 
@@ -527,7 +529,7 @@ function saveLighting() {
   lightTimer = setTimeout(() => {
     bridge.send({ type: 'saveLighting', state: S.lighting });
     // the app now holds the layers in this order: later saves refer to them by position
-    (S.lighting.layers || []).forEach((l, i) => { l.src = i; l.dirty = false; });
+    (S.lighting.layers || []).forEach((l, i) => { l.src = i; l.dirty = false; l.groups.forEach((g, gi) => { g.gsrc = gi; g.dirty = false; }); });
   }, 220);
 }
 
@@ -635,6 +637,8 @@ function renderLightPanel() {
   $('#f-temp').hidden = m !== 'temperature';
   $('#f-speed').hidden = !(m === 'rainbow' || m === 'motion' || (m === 'colors' && first.animation !== 'still'));
   $('#speed').min = m === 'motion' ? 1 : 2;
+  $('#f-reverse').hidden = !(m === 'rainbow' || (m === 'motion' && ['wave', 'scanner', 'comet'].includes(first.kind)) || (m === 'colors' && first.animation === 'wave'));
+  setSwitch($('#reverse'), !!first.reverse);
   $('#f-across').hidden = !(m === 'rainbow' || (m === 'colors' && first.animation !== 'fade'));
   renderGradient(first);
   seg($('#anim'), [['wave', 'Onda'], ['fade', 'Fundido'], ['still', 'Quieto']], first.animation, v => edit(x => x.animation = v));
@@ -645,7 +649,7 @@ function renderLightPanel() {
     $('#tmin').value = first.minTemp; $('#tmax').value = first.maxTemp;
   }
 }
-function settingsOf(e) { return { mode: e.mode, colors: [...e.colors], colorCount: e.colorCount, animation: e.animation, across: e.across, period: e.period, source: e.source, minTemp: e.minTemp, maxTemp: e.maxTemp, kind: e.kind, sync: e.sync, width: e.width, mirror: e.mirror }; }
+function settingsOf(e) { return { mode: e.mode, colors: [...e.colors], colorCount: e.colorCount, animation: e.animation, across: e.across, period: e.period, source: e.source, minTemp: e.minTemp, maxTemp: e.maxTemp, kind: e.kind, sync: e.sync, width: e.width, mirror: e.mirror, reverse: e.reverse }; }
 function tidyGroups() { const used = new Set(elements().map(e => e.group).filter(Boolean)); S.lighting.groups = S.lighting.groups.filter(g => used.has(g.id)); }
 function edit(fn) { targets().forEach(fn); saveLighting(); renderLightPanel(); $$('#stage .el').forEach(b => b.querySelector('small').textContent = effectLabel(elById(b.dataset.id))); }
 
@@ -693,6 +697,7 @@ $('#mwidth').addEventListener('change', e => edit(x => x.width = +e.target.value
 $('#mmirror').onclick = () => edit(x => x.mirror = !targets()[0].mirror);
 $('#speed').addEventListener('change', e => edit(x => x.period = +e.target.value));
 $('#across').onclick = () => edit(x => x.across = !targets()[0].across);
+$('#reverse').onclick = () => edit(x => x.reverse = !targets()[0].reverse);
 $('#lsrc').onchange = e => edit(x => x.source = e.target.value);
 $('#tmin').onchange = e => edit(x => x.minTemp = +e.target.value);
 $('#tmax').onchange = e => edit(x => x.maxTemp = +e.target.value);
@@ -707,6 +712,7 @@ $('#gpuRgb').onclick = () => {
 };
 $('#lightsOn').onclick = () => { S.lighting.enabled = !S.lighting.enabled; setSwitch($('#lightsOn'), S.lighting.enabled); saveLighting(); };
 $('#selAll').onclick = () => { S.sel = new Set(elements().map(e => e.id)); $$('#stage .el').forEach(x => x.setAttribute('aria-pressed', 'true')); renderLightPanel(); };
+$('#colorTest').onclick = () => { if (confirm('Durante unos 18 segundos todas las luces cambiarán a rojo, verde, azul, blanco y rojo de efecto, para que compares unos ventiladores con otros.\n\nDespués vuelven a tu configuración. ¿Empezar?')) bridge.send({ type: 'colorTest' }); };
 $('#identify').onclick = () => { bridge.send({ type: 'identify', zones: targets().map(e => e.id) }); $('#identify').disabled = true; toast('Solo lo seleccionado se enciende en blanco 3 s'); };
 $('#lname').addEventListener('change', e => {
   const v = e.target.value.trim(); const list = targets(); if (!v) return;

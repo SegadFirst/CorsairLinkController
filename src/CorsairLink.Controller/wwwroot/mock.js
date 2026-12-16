@@ -70,6 +70,7 @@
       case 'leds': clearInterval(ledTimer); if (m.on) ledTimer = setInterval(() => send({ type: 'leds', zones: leds() }), 100); break;
       case 'saveFans': window.__newFans = []; fans = JSON.parse(JSON.stringify(m.config)); send({ type: 'saved', ok: true, errors: [], fans }); break;
       case 'saveLighting': Object.assign(lighting, JSON.parse(JSON.stringify(m.state))); break;
+      case 'colorTest': { let n = 0; const t = setInterval(() => { n++; if (n > 5) { clearInterval(t); send({ type: 'colorTestDone' }); } else send({ type: 'colorTest', step: n, total: 5, name: 'color ' + n }); }, 700); break; }
       case 'identify': setTimeout(() => send({ type: 'identified' }), 3000); break;
       case 'saveProfile': profiles.push({ id: m.kind + '-' + m.name, name: m.name, kind: m.kind, created: new Date().toISOString() }); send({ type: 'profiles', profiles }); send({ type: 'toast', kind: 'ok', text: 'Perfil guardado' }); break;
       case 'beast': window.__beast = m.on; window.__beastSince = new Date(); send({ type: 'status', status: status() }); break;

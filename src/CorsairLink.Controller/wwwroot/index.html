@@ -196,6 +196,11 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
 .el.drop-before{box-shadow:-4px 0 0 0 var(--cyan)}
 .el.drop-after{box-shadow:4px 0 0 0 var(--cyan)}
 .drop-head{outline:2px dashed var(--cyan);outline-offset:4px;border-radius:8px}
+.lgroup{display:grid;gap:12px;padding:14px;border-radius:14px;border:1px dashed var(--line);background:rgba(255,255,255,.02)}
+.zlist{display:grid;gap:6px}
+.zrow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
+.zrow .zn{width:20px;text-align:center;color:var(--muted);font-size:12px}
+.zrow .zt{flex:1;font-size:13px}
 .scenes,.layers{padding:20px 22px;margin-top:18px;display:grid;gap:14px}
 .scene-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .scene{all:unset;cursor:pointer;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035);overflow:hidden;display:grid;transition:transform .15s,border-color .15s}
@@ -420,7 +425,7 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
       <div class="light">
         <div class="card stage">
           <div class="row"><div class="label">Clic: elegir · Ctrl/Mayús: añadir varios · Arrastra para recolocar</div>
-            <div class="row"><button class="btn ghost small" id="selAll">Todos</button><button class="btn ghost small" id="identify">Identificar</button></div></div>
+            <div class="row"><button class="btn ghost small" id="selAll">Todos</button><button class="btn ghost small" id="identify">Identificar</button><button class="btn ghost small" id="colorTest" title="Pone el mismo color en todas las luces para comparar ventiladores">Prueba de color</button></div></div>
           <div class="stage-grid" id="stage"></div>
         </div>
         <div class="card panel" id="lpanel">
@@ -439,6 +444,7 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
             <div class="row" style="justify-content:flex-start"><input type="number" id="tmin" step="0.5" aria-label="Temperatura mínima"><span class="muted">°C →</span><input type="number" id="tmax" step="0.5" aria-label="Temperatura máxima"><span class="muted">°C</span></div></div>
           <div class="knob" id="f-speed"><div class="label">Velocidad</div><output id="o-speed"></output><input type="range" id="speed" min="2" max="30"></div>
           <div class="row" id="f-across"><span class="sub" style="margin:0">Onda continua entre elementos</span><button class="switch" role="switch" id="across" aria-label="Onda continua"></button></div>
+          <div class="row" id="f-reverse"><span class="sub" style="margin:0">Invertir la dirección</span><button class="switch" role="switch" id="reverse" aria-label="Invertir la dirección"></button></div>
           <div class="knob"><div class="label">Brillo general</div><output id="o-bright"></output><input type="range" id="bright" min="0" max="100"></div>
         </div>
       </div>

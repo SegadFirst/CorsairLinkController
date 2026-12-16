@@ -318,4 +318,53 @@ public class LightingRendererTests
             Assert.NotEqual(Render(settings, zones, 1.0), Render(settings, zones, 1.7));
         }
     }
+
+    [Fact]
+    public void Reverse_RunsTheWaveFromTheOtherEnd()
+    {
+        var zones = new[] { new LightingZone("a", 20) };
+        LightingSettings Settings(bool reverse) => new(Orange, 100, new[] { new LightingGroup(new[] { "a" }, LightingEffect.Wave) { Color = new RgbColor(255, 0, 0), PeriodSeconds = 4, Width = 0.25, Reverse = reverse } });
+
+        var forward = Render(Settings(false), zones, 0.6);   // head near the start
+        var reversed = Render(Settings(true), zones, 0.6);   // the same moment, heading the other way: near the end
+
+        Assert.True(Red(forward, 1) > 100 && Red(forward, 18) == 0);
+        Assert.True(Red(reversed, 18) > 100 && Red(reversed, 1) == 0);
+    }
+
+    [Fact]
+    public void TwoLayersWithOppositeDirections_LightDifferentLeds()
+    {
+        var zones = new[] { new LightingZone("a", 20) };
+        LightingGroup Comet(bool reverse, RgbColor color) => new(new[] { "a" }, LightingEffect.Comet) { Color = color, PeriodSeconds = 4, Width = 0.3, Reverse = reverse, IsOverlay = true, Blend = LightingBlend.Add, Opacity = 100 };
+        var settings = new LightingSettings(Orange, 100, new[]
+        {
+            new LightingGroup(new[] { "a" }, LightingEffect.Static) { Color = new RgbColor(0, 0, 0) },
+            Comet(false, new RgbColor(255, 0, 0)),   // layer 1: red, forward
+            Comet(true, new RgbColor(0, 0, 255)),    // layer 2: blue, the other way
+        });
+
+        var frame = Render(settings, zones, 1.0); // forward head at ~0.325, reversed head at ~0.675
+
+        Assert.True(frame[6 * 3] > 100 && frame[6 * 3 + 2] == 0);        // red where the forward comet is
+        Assert.True(frame[13 * 3 + 2] > 100 && frame[13 * 3] == 0);      // blue where the reversed one is
+    }
+
+    [Fact]
+    public void GroupsInOneLayer_CanHaveTheirOwnOrder()
+    {
+        // same elements, listed in a different order: the wave crosses them in the other sequence
+        var zones = new[] { new LightingZone("a", 1), new LightingZone("b", 1) };
+        LightingSettings Order(params string[] order) => new(Orange, 100, new[]
+        {
+            new LightingGroup(order, LightingEffect.Wave) { Color = new RgbColor(255, 0, 0), PeriodSeconds = 4, Width = 0.3, Sync = LightingSync.Across },
+        });
+
+        var ab = Render(Order("a", "b"), zones, 0.8);
+        var ba = Render(Order("b", "a"), zones, 0.8);
+
+        Assert.True(Red(ab, 0) != Red(ba, 0));
+        Assert.Equal(Red(ab, 0), Red(ba, 1));
+        Assert.Equal(Red(ab, 1), Red(ba, 0));
+    }
 }

@@ -29,6 +29,14 @@ public sealed class WebWindow : Form
     private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 1000 };
     private readonly System.Windows.Forms.Timer _ledTimer = new() { Interval = 100 };
     private readonly System.Windows.Forms.Timer _identifyTimer = new() { Interval = 3000 };
+    private readonly System.Windows.Forms.Timer _colorTestTimer = new() { Interval = 3500 };
+    private int _colorTestStep;
+
+    // red, green, blue, white and the red of a typical effect: the same color on every element, to compare them by eye
+    private static readonly (string Hex, string Name)[] ColorTest =
+    {
+        ("#FF0000", "rojo"), ("#00FF00", "verde"), ("#0000FF", "azul"), ("#FFFFFF", "blanco"), ("#FF1900", "rojo de efecto (#FF1900)"),
+    };
     private LightingState? _lighting;
     private bool _ready;
 
@@ -46,6 +54,7 @@ public sealed class WebWindow : Form
         _statusTimer.Tick += (_, _) => SendStatus();
         _ledTimer.Tick += (_, _) => SendLeds();
         _identifyTimer.Tick += (_, _) => EndIdentify();
+        _colorTestTimer.Tick += (_, _) => NextColorTestStep();
         Load += async (_, _) => await InitializeAsync();
         Updater.UpdateFound += OnUpdateFound;
         FormClosed += (_, _) => Updater.UpdateFound -= OnUpdateFound;
@@ -164,6 +173,10 @@ public sealed class WebWindow : Form
 
                 case "saveLighting":
                     SaveLighting(msg["state"]!.AsObject());
+                    break;
+
+                case "colorTest":
+                    StartColorTest();
                     break;
 
                 case "identify":
@@ -502,6 +515,50 @@ public sealed class WebWindow : Form
         _identifyTimer.Start();
     }
 
+    private void StartColorTest()
+    {
+        if (_lighting is null || _lighting.Order.Count == 0 || _colorTestTimer.Enabled || _identifyTimer.Enabled)
+        {
+            return;
+        }
+
+        _colorTestStep = 0;
+        NextColorTestStep();
+        _colorTestTimer.Start();
+    }
+
+    private void NextColorTestStep()
+    {
+        if (_lighting is null)
+        {
+            _colorTestTimer.Stop();
+            return;
+        }
+
+        if (_colorTestStep >= ColorTest.Length)
+        {
+            EndColorTest();
+            return;
+        }
+
+        var (hex, name) = ColorTest[_colorTestStep];
+        LightingFile.SaveSolid(_lighting.Order, hex);
+        Post(new { type = "colorTest", step = _colorTestStep + 1, total = ColorTest.Length, name });
+        _colorTestStep++;
+    }
+
+    /// <summary>Puts the user's lighting back (also if the window is closed in the middle of the test).</summary>
+    private void EndColorTest()
+    {
+        _colorTestTimer.Stop();
+        if (_lighting is not null)
+        {
+            LightingFile.Save(_lighting);
+        }
+
+        Post(new { type = "colorTestDone" });
+    }
+
     private void EndIdentify()
     {
         _identifyTimer.Stop();
@@ -570,6 +627,7 @@ public sealed class WebWindow : Form
         sync = e.MotionSync.ToString().ToLowerInvariant(),
         width = e.Width,
         mirror = e.Mirror,
+        reverse = e.Reverse,
     };
 
     private static object LightingToDto(LightingState state) => new
@@ -600,6 +658,7 @@ public sealed class WebWindow : Form
                 sync = e.MotionSync.ToString().ToLowerInvariant(),
                 width = e.Width,
                 mirror = e.Mirror,
+                reverse = e.Reverse,
             };
         }).ToList(),
         layers = state.Layers.Select((l, i) => new
@@ -607,11 +666,17 @@ public sealed class WebWindow : Form
             src = i,
             dirty = false,
             enabled = l.Enabled,
-            editable = l.EffectEditable,
-            zones = l.Zones.Contains("*") ? state.Order : l.Zones,
+            name = l.Name,
             blend = l.Blend,
             opacity = l.Opacity,
-            fx = SettingsDto(l.Settings),
+            groups = l.Groups.Select((g, gi) => new
+            {
+                gsrc = gi,
+                dirty = false,
+                editable = g.EffectEditable,
+                zones = g.Zones.Contains("*") ? state.Order : g.Zones,
+                fx = SettingsDto(g.Settings),
+            }).ToList(),
         }).ToList(),
     };
 
@@ -655,6 +720,7 @@ public sealed class WebWindow : Form
             MotionSync = ParseSync(e["sync"]?.GetValue<string>()),
             Width = Math.Clamp((int)Math.Round(Num(e["width"], 30)), 5, 100),
             Mirror = e["mirror"]?.GetValue<bool>() ?? false,
+            Reverse = e["reverse"]?.GetValue<bool>() ?? false,
         };
 
         var colors = e["colors"]?.AsArray().Select(c => c!.GetValue<string>()).ToList() ?? new List<string>();
@@ -695,26 +761,38 @@ public sealed class WebWindow : Form
             state.Elements[id] = s;
         }
 
-        // layers: keep what this window cannot edit (the original JSON), apply what the UI changed
+        // layers: each has its own groups; keep what this window cannot edit (the original JSON), apply what the UI changed
         if (dto["layers"] is JsonArray layers)
         {
             foreach (var node in layers.OfType<JsonObject>())
             {
                 var src = (int)Num(node["src"], -1);
-                var entry = src >= 0 && src < existingLayers.Count ? existingLayers[src].Clone() : new LayerEntry { EffectDirty = true };
+                var old = src >= 0 && src < existingLayers.Count ? existingLayers[src] : null;
+                var entry = new LayerEntry { Id = old?.Id ?? "L" + Guid.NewGuid().ToString("N")[..8] };
                 entry.Enabled = node["enabled"]?.GetValue<bool>() ?? true;
+                entry.Name = node["name"]?.GetValue<string>()?.Trim() ?? string.Empty;
                 var blend = node["blend"]?.GetValue<string>() ?? "add";
                 entry.Blend = LayerEntry.BlendIds.Contains(blend) ? blend : "add";
                 entry.Opacity = Math.Clamp((int)Math.Round(Num(node["opacity"], 100)), 0, 100);
-                entry.Zones.Clear();
-                entry.Zones.AddRange((node["zones"] as JsonArray)?.Select(z => z?.GetValue<string>()).Where(z => !string.IsNullOrEmpty(z)).Select(z => z!) ?? Enumerable.Empty<string>());
-                if (node["fx"] is JsonObject fx && entry.EffectEditable && (src < 0 || (node["dirty"]?.GetValue<bool>() ?? false)))
+                foreach (var gnode in (node["groups"] as JsonArray)?.OfType<JsonObject>() ?? Enumerable.Empty<JsonObject>())
                 {
-                    entry.Settings = ReadSettings(fx);
-                    entry.EffectDirty = true;
+                    var gsrc = (int)Num(gnode["gsrc"], -1);
+                    var group = old is not null && gsrc >= 0 && gsrc < old.Groups.Count ? old.Groups[gsrc].Clone() : new LayerGroup { EffectDirty = true };
+                    group.Zones.Clear();
+                    group.Zones.AddRange((gnode["zones"] as JsonArray)?.Select(z => z?.GetValue<string>()).Where(z => !string.IsNullOrEmpty(z)).Select(z => z!) ?? Enumerable.Empty<string>());
+                    if (gnode["fx"] is JsonObject fx && group.EffectEditable && (gsrc < 0 || (gnode["dirty"]?.GetValue<bool>() ?? false)))
+                    {
+                        group.Settings = ReadSettings(fx);
+                        group.EffectDirty = true;
+                    }
+
+                    entry.Groups.Add(group);
                 }
 
-                state.Layers.Add(entry);
+                if (entry.Groups.Count > 0)
+                {
+                    state.Layers.Add(entry);
+                }
             }
         }
 
@@ -753,6 +831,11 @@ public sealed class WebWindow : Form
         if (_identifyTimer.Enabled)
         {
             EndIdentify();
+        }
+
+        if (_colorTestTimer.Enabled)
+        {
+            EndColorTest();
         }
 
         base.OnFormClosing(e);
