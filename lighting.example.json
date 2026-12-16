@@ -1,0 +1,9 @@
+﻿{
+  // Copiar como "lighting.json" en la carpeta Plugins de Fan Control (junto al DLL).
+  // Sin este archivo el plugin se comporta como el original (sin iluminación).
+  "enabled": true,
+  "color": "#FF8000",              // "#RRGGBB" o "R,G,B"
+  "brightness": 60,                // 0-100
+  "restoreHardwareModeOnExit": true, // al cerrar Fan Control, el dispositivo vuelve a su perfil guardado
+  "pumpLedsUnderLcd": false          // LED 16-19 de la bomba, tapados por la LCD (no se ven)
+}

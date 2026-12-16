@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>Latest</LangVersion>
+    <AssemblyName>CorsairLinkController</AssemblyName>
+    <!-- compared with the GitHub release tag by the self-updater: bump it for every release -->
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <!-- background app: no background-GC thread, keep the heap small and give memory back sooner -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <SatelliteResourceLanguages>es;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 0-9: higher = trade a little CPU at collection time for a smaller heap -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CorsairLink.Abstractions\CorsairLink.Abstractions.csproj" />
+    <ProjectReference Include="..\CorsairLink.Hid\CorsairLink.Hid.csproj" />
+    <ProjectReference Include="..\CorsairLink.Synchronization\CorsairLink.Synchronization.csproj" />
+    <ProjectReference Include="..\CorsairLink.FanEngine\CorsairLink.FanEngine.csproj" />
+    <ProjectReference Include="..\devices\commander_core\CorsairLink.Devices.CommanderCore.csproj" />
+    <ProjectReference Include="..\devices\icue_link\CorsairLink.Devices.ICueLink.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- modern interface (WebView2); mock.js only runs outside the app (browser preview) -->
+    <None Include="wwwroot\**" Exclude="wwwroot\mock.js" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\app.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\Fonts\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- same lighting.json parser as the plugin -->
+    <Compile Include="..\FanControl.CorsairLink\LightingConfig.cs" Link="Shared\LightingConfig.cs" />
+    <!-- lighting tab: same panel as the standalone lighting window -->
+    <Compile Include="..\CorsairLink.LightingConfig\LightingFile.cs" Link="Shared\LightingFile.cs" />
+    <Compile Include="..\CorsairLink.LightingConfig\LightingPanel.cs" Link="Shared\LightingPanel.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+
+</Project>
