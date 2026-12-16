@@ -11,7 +11,8 @@ namespace CorsairLink.Controller;
 /// </summary>
 public static class AutoStart
 {
-    public const string TaskName = "CorsairLink Controller";
+    public const string TaskName = "Comet";
+    private const string OldTaskName = "CorsairLink Controller"; // the app's name before it was renamed
     private const string FanControlTask = "FanControl";
 
     public sealed record StartupState(bool Enabled, string FanControl, string Icue);
@@ -28,7 +29,7 @@ public static class AutoStart
         var xml = $"""
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-              <RegistrationInfo><Description>CorsairLink Controller: ventiladores e iluminación</Description></RegistrationInfo>
+              <RegistrationInfo><Description>Comet: ventiladores e iluminación</Description></RegistrationInfo>
               <Triggers>
                 <LogonTrigger><Enabled>true</Enabled><UserId>{SecurityElement.Escape(user)}</UserId><Delay>PT15S</Delay></LogonTrigger>
               </Triggers>
@@ -74,6 +75,14 @@ public static class AutoStart
     /// <summary>If the task exists but points at another copy of the app (moved/updated), point it here.</summary>
     public static void RefreshPathIfEnabled()
     {
+        // renamed app: move the old logon task to the new name (so it does not start twice or get lost)
+        if (TaskExists(OldTaskName))
+        {
+            Enable();
+            Run($"/Delete /TN \"{OldTaskName}\" /F", throwOnError: false);
+            return;
+        }
+
         var exe = Environment.ProcessPath;
         if (exe is null || !TaskExists(TaskName))
         {

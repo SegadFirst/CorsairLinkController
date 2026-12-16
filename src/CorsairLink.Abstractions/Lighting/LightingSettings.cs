@@ -123,7 +123,7 @@ public sealed class LightingGroup
     public int? Fps { get; set; }
 
     /// <summary>
-    /// Controlled effect driven by a temperature (CorsairLink Controller): sensor id and range.
+    /// Controlled effect driven by a temperature (Comet): sensor id and range.
     /// Null source: the value comes from a Fan Control control instead.
     /// </summary>
     public string? TemperatureSource { get; set; }

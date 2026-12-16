@@ -1,4 +1,4 @@
-; Instalador de CorsairLink Controller (Inno Setup 6.1 o superior).
+; Instalador de Comet (Inno Setup 6.1 o superior).
 ; Lo genera installer\build.ps1: no se compila a mano.
 ;   /DAppVersion=1.5.0   versión
 ;   /DSourceDir=...      carpeta publicada (autocontenida, con el .NET dentro)
@@ -12,19 +12,19 @@
 
 [Setup]
 AppId={{B3E0C7A4-5D2F-4C1E-9A57-6F3D2B8E1C40}
-AppName=CorsairLink Controller
+AppName=Comet
 AppVersion={#AppVersion}
-AppVerName=CorsairLink Controller {#AppVersion}
+AppVerName=Comet {#AppVersion}
 AppPublisher=SegadFirst
 AppPublisherURL=https://github.com/SegadFirst/CorsairLinkController
 AppSupportURL=https://github.com/SegadFirst/CorsairLinkController/issues
 AppUpdatesURL=https://github.com/SegadFirst/CorsairLinkController/releases
-DefaultDirName={autopf}\CorsairLink Controller
-DefaultGroupName=CorsairLink Controller
+DefaultDirName={autopf}\Comet
+DefaultGroupName=Comet
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\CorsairLinkController.exe
 SetupIconFile={#SourceDir}\Assets\app.ico
-OutputBaseFilename=CorsairLinkController-Setup-{#AppVersion}
+OutputBaseFilename=Comet-Setup-{#AppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -40,7 +40,7 @@ RestartApplications=no
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
-Name: "startup"; Description: "Iniciar CorsairLink Controller con Windows (recomendado: mantiene los ventiladores y las luces)"
+Name: "startup"; Description: "Iniciar Comet con Windows (recomendado: mantiene los ventiladores y las luces)"
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"
 Name: "ffmpeg"; Description: "Instalar ffmpeg (para usar vídeos como fondo de la pantalla LCD; se descarga con winget)"; Check: WingetAvailable
 
@@ -48,16 +48,22 @@ Name: "ffmpeg"; Description: "Instalar ffmpeg (para usar vídeos como fondo de l
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\CorsairLink Controller"; Filename: "{app}\CorsairLinkController.exe"
-Name: "{autodesktop}\CorsairLink Controller"; Filename: "{app}\CorsairLinkController.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Comet"; Filename: "{app}\CorsairLinkController.exe"
+Name: "{autodesktop}\Comet"; Filename: "{app}\CorsairLinkController.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\CorsairLinkController.exe"; Parameters: "--enable-startup"; Flags: runhidden; Tasks: startup; StatusMsg: "Configurando el arranque con Windows…"
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""winget install --id Gyan.FFmpeg -e --silent --accept-package-agreements --accept-source-agreements"""; Flags: runhidden; Tasks: ffmpeg; StatusMsg: "Instalando ffmpeg (puede tardar un minuto)…"
-Filename: "{app}\CorsairLinkController.exe"; Description: "Abrir CorsairLink Controller"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\CorsairLinkController.exe"; Description: "Abrir Comet"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
+[InstallDelete]
+; the shortcuts of the app's old name
+Type: files; Name: "{autoprograms}\CorsairLink Controller.lnk"
+Type: files; Name: "{autodesktop}\CorsairLink Controller.lnk"
 
 [UninstallRun]
-Filename: "schtasks.exe"; Parameters: "/Delete /TN ""CorsairLink Controller"" /F"; Flags: runhidden; RunOnceId: "RemoveStartupTask"
+Filename: "schtasks.exe"; Parameters: "/Delete /TN ""Comet"" /F"; Flags: runhidden; RunOnceId: "RemoveStartupTask"
+Filename: "schtasks.exe"; Parameters: "/Delete /TN ""CorsairLink Controller"" /F"; Flags: runhidden; RunOnceId: "RemoveOldStartupTask"
 
 [Code]
 const

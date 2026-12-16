@@ -356,7 +356,7 @@ public sealed class McpServer : IDisposable
                         ["protocolVersion"] = ProtocolVersion,
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
                         ["serverInfo"] = new JsonObject { ["name"] = "corsairlink-controller", ["version"] = Updater.CurrentText },
-                        ["instructions"] = "Controls the PC cooling (fans, pump, graphics card fans) of CorsairLink Controller. Start with get_status. "
+                        ["instructions"] = "Controls the PC cooling (fans, pump, graphics card fans) of Comet. Start with get_status. "
                             + "Speed holds are temporary and the watchdog (beast mode) always wins. Temperatures are °C, speeds are percent.",
                     });
                 case "ping":
@@ -562,7 +562,7 @@ public sealed class McpServer : IDisposable
         }
 
         ProfileStore.WriteLighting(lightingJson);
-        return new JsonObject { ["applied"] = id, ["kind"] = kind, ["note"] = "An open CorsairLink window refreshes when it is reopened." };
+        return new JsonObject { ["applied"] = id, ["kind"] = kind, ["note"] = "An open Comet window refreshes when it is reopened." };
     }
 
     // --- tool descriptions ---

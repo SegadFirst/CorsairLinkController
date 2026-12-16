@@ -8,8 +8,11 @@
     <Nullable>enable</Nullable>
     <LangVersion>Latest</LangVersion>
     <AssemblyName>CorsairLinkController</AssemblyName>
+    <!-- the name shown to people (Task Manager, file properties); the file names stay as they are so installed copies can update -->
+    <AssemblyTitle>Comet</AssemblyTitle>
+    <Product>Comet</Product>
     <!-- compared with the GitHub release tag by the self-updater: bump it for every release -->
-    <Version>1.5.2</Version>
+    <Version>1.5.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>

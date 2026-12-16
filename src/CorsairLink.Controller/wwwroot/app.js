@@ -1,5 +1,5 @@
 'use strict';
-/* CorsairLink — interface. Talks to the app through WebView2 messages (see Ui/WebWindow.cs).
+/* Comet — interface. Talks to the app through WebView2 messages (see Ui/WebWindow.cs).
    Outside the app (a normal browser) mock.js provides demo data so the UI can be previewed. */
 
 const $ = s => document.querySelector(s);

@@ -1,7 +1,7 @@
 <#
   Construye la release completa:
-    releases\<versión>\CorsairLinkController-<versión>.zip          la app autocontenida (la que instala el actualizador)
-    releases\<versión>\CorsairLinkController-Setup-<versión>.exe    el instalador (app + .NET + WebView2 + ffmpeg opcional)
+    releases\<versión>\Comet-<versión>.zip          la app autocontenida (la que instala el actualizador)
+    releases\<versión>\Comet-Setup-<versión>.exe    el instalador (app + .NET + WebView2 + ffmpeg opcional)
   Requisitos: SDK de .NET 8 e Inno Setup 6.1+ (winget install JRSoftware.InnoSetup).
 #>
 param([string]$Version)
@@ -19,7 +19,7 @@ Write-Host "Publicando $Version (autocontenida, win-x64)…"
 dotnet publish $csproj -c Release -r win-x64 --self-contained true -o $pub --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish falló' }
 
-$zip = Join-Path $out "CorsairLinkController-$Version.zip"
+$zip = Join-Path $out "Comet-$Version.zip"
 Compress-Archive -Path (Join-Path $pub '*') -DestinationPath $zip -Force
 
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1

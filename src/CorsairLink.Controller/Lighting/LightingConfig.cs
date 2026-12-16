@@ -54,7 +54,7 @@ public sealed class LightingConfig
     /// <summary>Diagnostic: "ports" (34-LED slots) or "ports-packed". Paints each Commander CORE port a distinct color.</summary>
     public string? Diagnostic { get; private set; }
 
-    /// <summary>Graphics card lighting (CorsairLink Controller, MSI RTX 40): off unless the user turns it on.</summary>
+    /// <summary>Graphics card lighting (Comet, MSI RTX 40): off unless the user turns it on.</summary>
     public bool GpuLighting { get; private set; }
 
     public const string ZonesFileName = "zones.json";

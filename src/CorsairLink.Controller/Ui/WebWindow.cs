@@ -43,7 +43,7 @@ public sealed class WebWindow : Form
     public WebWindow(ControllerService service)
     {
         _service = service;
-        Text = "CorsairLink";
+        Text = "Comet";
         Icon = AppPaths.AppIcon;
         Size = new Size(1440, 920);
         MinimumSize = new Size(1100, 720);
@@ -102,7 +102,7 @@ public sealed class WebWindow : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"No se pudo iniciar la interfaz (WebView2):\n{ex.Message}", "CorsairLink", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, $"No se pudo iniciar la interfaz (WebView2):\n{ex.Message}", "Comet", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
         }
     }

@@ -13,7 +13,7 @@ public enum LightingMode
     /// <summary>Color chosen by a Fan Control curve: 0 % first color, 100 % last color.</summary>
     FanControl,
 
-    /// <summary>Color from a temperature (CorsairLink Controller): min temperature first color, max last color.</summary>
+    /// <summary>Color from a temperature (Comet): min temperature first color, max last color.</summary>
     Temperature,
 
     /// <summary>Moving patterns: wave, scanner, comet, sparkle, fire.</summary>
@@ -121,7 +121,7 @@ public sealed class LightingState
     public bool Enabled { get; set; } = true;
     public int Brightness { get; set; } = 60;
 
-    /// <summary>Graphics card lighting switch (only CorsairLink Controller uses it).</summary>
+    /// <summary>Graphics card lighting switch (only Comet uses it).</summary>
     public bool GpuLighting { get; set; }
 
     /// <summary>Elements in display order (also the order the wave follows).</summary>
@@ -272,7 +272,7 @@ public static class LightingFile
     public static string ZonesPath => Path.Combine(Directory, "zones.json");
     public static string SensorsPath => Path.Combine(Directory, "sensors.json");
 
-    /// <summary>Temperature sensors published by CorsairLink Controller (sensors.json): id and display name.</summary>
+    /// <summary>Temperature sensors published by Comet (sensors.json): id and display name.</summary>
     public static List<(string Id, string Name)> ReadSensors()
     {
         var result = new List<(string, string)>();

@@ -5,7 +5,7 @@ namespace CorsairLink.Controller;
 
 internal static class Program
 {
-    private const string Title = "CorsairLink Controller";
+    private const string Title = "Comet";
     private static ControllerService? _service;
 
     [STAThread]
@@ -30,14 +30,14 @@ internal static class Program
         using var single = new Mutex(true, @"Global\CorsairLinkController", out var first);
         if (!first)
         {
-            MessageBox.Show("CorsairLink Controller ya está en marcha (icono junto al reloj).", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Comet ya está en marcha (icono junto al reloj).", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }
 
         // Fan Control and this app must not drive the same controllers at the same time
         if (Process.GetProcessesByName("FanControl").Length > 0)
         {
-            MessageBox.Show("FanControl está abierto. Ciérralo del todo (también el icono junto al reloj) y vuelve a abrir CorsairLink Controller.\n\nNo se ha tocado ningún ventilador.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("FanControl está abierto. Ciérralo del todo (también el icono junto al reloj) y vuelve a abrir Comet.\n\nNo se ha tocado ningún ventilador.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 1;
         }
 
@@ -76,7 +76,7 @@ internal static class Program
         if (Process.GetProcessesByName("iCUE").Length > 0)
         {
             logger.Warning("App", "iCUE is running: it competes for the Corsair controllers.");
-            MessageBox.Show("iCUE está abierto y compite por los controladores Corsair. Ciérralo (y el servicio Corsair) para que CorsairLink los controle bien.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("iCUE está abierto y compite por los controladores Corsair. Ciérralo (y el servicio Corsair) para que Comet los controle bien.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         Updater.Start(logger);

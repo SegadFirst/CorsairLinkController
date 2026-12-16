@@ -16,7 +16,7 @@ public sealed class TrayApp : ApplicationContext
     {
         _service = service;
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Abrir CorsairLink…", null, (_, _) => ShowWindow(null));
+        menu.Items.Add("Abrir Comet…", null, (_, _) => ShowWindow(null));
         var autostart = new ToolStripMenuItem("Iniciar con Windows") { CheckOnClick = false };
         autostart.Click += (_, _) =>
         {
@@ -31,13 +31,13 @@ public sealed class TrayApp : ApplicationContext
                     AutoStart.Enable();
                     if (AutoStart.FanControlState() == "enabled")
                     {
-                        _icon.ShowBalloonTip(6000, "FanControl también arranca con Windows", "Desactiva su arranque en CorsairLink → Perfiles → Arranque para que no se peleen por los dispositivos.", ToolTipIcon.Warning);
+                        _icon.ShowBalloonTip(6000, "FanControl también arranca con Windows", "Desactiva su arranque en Comet → Perfiles → Arranque para que no se peleen por los dispositivos.", ToolTipIcon.Warning);
                     }
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "CorsairLink", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(ex.Message, "Comet", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         };
         menu.Opening += (_, _) => autostart.Checked = AutoStart.IsEnabled();
@@ -64,7 +64,7 @@ public sealed class TrayApp : ApplicationContext
             catch (Exception ex)
             {
                 mcpSettings.Enabled = false;
-                MessageBox.Show($"No se pudo iniciar el servidor MCP (¿puerto {mcpSettings.Port} ocupado?):\n{ex.Message}", "CorsairLink", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"No se pudo iniciar el servidor MCP (¿puerto {mcpSettings.Port} ocupado?):\n{ex.Message}", "Comet", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         };
         var mcpCopy = new ToolStripMenuItem("Copiar configuración MCP (Claude Code)");
@@ -88,7 +88,7 @@ public sealed class TrayApp : ApplicationContext
         _icon = new NotifyIcon
         {
             Icon = AppPaths.AppIcon,
-            Text = "CorsairLink Controller",
+            Text = "Comet",
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -108,7 +108,7 @@ public sealed class TrayApp : ApplicationContext
         Updater.UpdateFound += info => _ui.Post(_ =>
         {
             _icon.BalloonTipClicked += OpenFromBalloon;
-            _icon.ShowBalloonTip(8000, "Actualización disponible", $"CorsairLink {info.Version} está lista. Pulsa para ver los cambios.", ToolTipIcon.Info);
+            _icon.ShowBalloonTip(8000, "Actualización disponible", $"Comet {info.Version} está lista. Pulsa para ver los cambios.", ToolTipIcon.Info);
         }, null);
         _timer.Start();
     }
@@ -142,7 +142,7 @@ public sealed class TrayApp : ApplicationContext
             _lastProblem = status.Problem;
             if (status.Problem is not null)
             {
-                _icon.ShowBalloonTip(5000, "CorsairLink Controller", status.Problem, ToolTipIcon.Warning);
+                _icon.ShowBalloonTip(5000, "Comet", status.Problem, ToolTipIcon.Warning);
             }
         }
     }

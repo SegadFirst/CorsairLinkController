@@ -154,7 +154,7 @@ public static class Updater
         foreach (var asset in assets.EnumerateArray())
         {
             var name = asset.GetProperty("name").GetString() ?? "";
-            if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && (best is null || name.Contains("CorsairLinkController", StringComparison.OrdinalIgnoreCase)))
+            if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && (best is null || name.Contains("Comet", StringComparison.OrdinalIgnoreCase) || name.Contains("CorsairLinkController", StringComparison.OrdinalIgnoreCase)))
             {
                 best = asset;
             }
