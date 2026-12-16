@@ -11,7 +11,8 @@
     elements: DATA.zones.map(z => ({ id: z, name: names[z] ?? z, defaultName: z, group: z.startsWith('link.ch') && !z.includes('14') ? 'g1' : ['core.port1', 'core.port2', 'core.port5'].includes(z) ? 'g2' : null,
       mode: z.startsWith('core.port') && !['core.port1', 'core.port2', 'core.port5'].includes(z) ? 'static' : z.endsWith('.pump') ? 'temperature' : 'rainbow',
       colors: ['#ff2a6d', '#8b5cff', '#38e1ff', '#3dffb0', '#ffb547', '#ff5468', '#ffffff', '#00c6ff', '#ff00e5', '#ffd000'], colorCount: 3, animation: 'wave', across: true, period: 6,
-      source: 'corsair/link/temperature/14', minTemp: 30, maxTemp: 38 })),
+      source: 'corsair/link/temperature/14', minTemp: 30, maxTemp: 38, kind: 'wave', sync: 'across', width: 30, mirror: false })),
+    layers: [],
   };
   const sensors = { cpu: 42, gpu: 50, liq: 31 };
   let load = 0, t0 = performance.now();

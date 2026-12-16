@@ -464,7 +464,7 @@ public sealed class WebWindow : Form
 
     private void SaveLighting(JsonObject dto)
     {
-        _lighting = LightingFromDto(dto);
+        _lighting = LightingFromDto(dto, _lighting?.Layers ?? new List<LayerEntry>());
         if (!_identifyTimer.Enabled)
         {
             LightingFile.Save(_lighting);
@@ -522,6 +522,7 @@ public sealed class WebWindow : Form
         LightingMode.Off => "off",
         LightingMode.FanControl => "fanControl",
         LightingMode.Temperature => "temperature",
+        LightingMode.Motion => "motion",
         _ => "static",
     };
 
@@ -532,7 +533,43 @@ public sealed class WebWindow : Form
         "off" => LightingMode.Off,
         "fanControl" => LightingMode.FanControl,
         "temperature" => LightingMode.Temperature,
+        "motion" => LightingMode.Motion,
         _ => LightingMode.Static,
+    };
+
+    private static string KindName(MotionKind k) => k.ToString().ToLowerInvariant();
+
+    private static MotionKind ParseKind(string? s) => s switch
+    {
+        "scanner" => MotionKind.Scanner,
+        "comet" => MotionKind.Comet,
+        "sparkle" => MotionKind.Sparkle,
+        "fire" => MotionKind.Fire,
+        _ => MotionKind.Wave,
+    };
+
+    private static MotionSync ParseSync(string? s) => s switch
+    {
+        "together" => MotionSync.Together,
+        "stagger" => MotionSync.Stagger,
+        _ => MotionSync.Across,
+    };
+
+    private static object SettingsDto(ElementSettings e) => new
+    {
+        mode = ModeName(e.Mode),
+        colors = e.Colors.Select(LightingFile.Hex).ToArray(),
+        colorCount = e.ColorCount,
+        animation = e.Animation.ToString().ToLowerInvariant(),
+        across = e.Across,
+        period = e.PeriodSeconds,
+        source = e.TemperatureSource,
+        minTemp = e.MinTemperature,
+        maxTemp = e.MaxTemperature,
+        kind = KindName(e.Kind),
+        sync = e.MotionSync.ToString().ToLowerInvariant(),
+        width = e.Width,
+        mirror = e.Mirror,
     };
 
     private static object LightingToDto(LightingState state) => new
@@ -559,11 +596,80 @@ public sealed class WebWindow : Form
                 source = e.TemperatureSource,
                 minTemp = e.MinTemperature,
                 maxTemp = e.MaxTemperature,
+                kind = KindName(e.Kind),
+                sync = e.MotionSync.ToString().ToLowerInvariant(),
+                width = e.Width,
+                mirror = e.Mirror,
             };
+        }).ToList(),
+        layers = state.Layers.Select((l, i) => new
+        {
+            src = i,
+            dirty = false,
+            enabled = l.Enabled,
+            editable = l.EffectEditable,
+            zones = l.Zones.Contains("*") ? state.Order : l.Zones,
+            blend = l.Blend,
+            opacity = l.Opacity,
+            fx = SettingsDto(l.Settings),
         }).ToList(),
     };
 
-    private static LightingState LightingFromDto(JsonObject dto)
+    private static double Num(JsonNode? n, double fallback)
+    {
+        if (n is JsonValue v)
+        {
+            if (v.TryGetValue<double>(out var d))
+            {
+                return d;
+            }
+
+            if (v.TryGetValue<int>(out var i))
+            {
+                return i;
+            }
+
+            if (v.TryGetValue<long>(out var l))
+            {
+                return l;
+            }
+        }
+
+        return fallback;
+    }
+
+    /// <summary>Effect settings from the JSON of an element or of a layer's "fx".</summary>
+    private static ElementSettings ReadSettings(JsonObject e)
+    {
+        var s = new ElementSettings
+        {
+            Mode = ParseMode(e["mode"]?.GetValue<string>()),
+            ColorCount = Math.Clamp((int)Num(e["colorCount"], 2), 1, ElementSettings.MaxColors),
+            Animation = (e["animation"]?.GetValue<string>()) switch { "fade" => ColorsAnimation.Fade, "still" => ColorsAnimation.Still, _ => ColorsAnimation.Wave },
+            Across = e["across"]?.GetValue<bool>() ?? true,
+            PeriodSeconds = Math.Clamp((int)Math.Round(Num(e["period"], 6)), 1, 30),
+            TemperatureSource = e["source"]?.GetValue<string>(),
+            MinTemperature = Num(e["minTemp"], 30),
+            MaxTemperature = Num(e["maxTemp"], 40),
+            Kind = ParseKind(e["kind"]?.GetValue<string>()),
+            MotionSync = ParseSync(e["sync"]?.GetValue<string>()),
+            Width = Math.Clamp((int)Math.Round(Num(e["width"], 30)), 5, 100),
+            Mirror = e["mirror"]?.GetValue<bool>() ?? false,
+        };
+
+        var colors = e["colors"]?.AsArray().Select(c => c!.GetValue<string>()).ToList() ?? new List<string>();
+        for (var i = 0; i < Math.Min(ElementSettings.MaxColors, colors.Count); i++)
+        {
+            if (TryHex(colors[i], out var color))
+            {
+                s.Colors[i] = color;
+            }
+        }
+
+        return s;
+    }
+
+    private static LightingState LightingFromDto(JsonObject dto, IReadOnlyList<LayerEntry> existingLayers)
     {
         var state = new LightingState
         {
@@ -583,29 +689,33 @@ public sealed class WebWindow : Form
                 state.Names[id] = name!.Trim();
             }
 
-            var s = new ElementSettings
-            {
-                Mode = ParseMode(e["mode"]?.GetValue<string>()),
-                ColorCount = Math.Clamp(e["colorCount"]?.GetValue<int>() ?? 2, 1, ElementSettings.MaxColors),
-                GroupId = e["group"]?.GetValue<string>(),
-                Animation = (e["animation"]?.GetValue<string>()) switch { "fade" => ColorsAnimation.Fade, "still" => ColorsAnimation.Still, _ => ColorsAnimation.Wave },
-                Across = e["across"]?.GetValue<bool>() ?? true,
-                PeriodSeconds = Math.Clamp(e["period"]?.GetValue<int>() ?? 6, 2, 30),
-                TemperatureSource = e["source"]?.GetValue<string>(),
-                MinTemperature = e["minTemp"]?.GetValue<double>() ?? 30,
-                MaxTemperature = e["maxTemp"]?.GetValue<double>() ?? 40,
-            };
-
-            var colors = e["colors"]?.AsArray().Select(c => c!.GetValue<string>()).ToList() ?? new List<string>();
-            for (var i = 0; i < Math.Min(ElementSettings.MaxColors, colors.Count); i++)
-            {
-                if (TryHex(colors[i], out var color))
-                {
-                    s.Colors[i] = color;
-                }
-            }
+            var s = ReadSettings(e);
+            s.GroupId = e["group"]?.GetValue<string>();
 
             state.Elements[id] = s;
+        }
+
+        // layers: keep what this window cannot edit (the original JSON), apply what the UI changed
+        if (dto["layers"] is JsonArray layers)
+        {
+            foreach (var node in layers.OfType<JsonObject>())
+            {
+                var src = (int)Num(node["src"], -1);
+                var entry = src >= 0 && src < existingLayers.Count ? existingLayers[src].Clone() : new LayerEntry { EffectDirty = true };
+                entry.Enabled = node["enabled"]?.GetValue<bool>() ?? true;
+                var blend = node["blend"]?.GetValue<string>() ?? "add";
+                entry.Blend = LayerEntry.BlendIds.Contains(blend) ? blend : "add";
+                entry.Opacity = Math.Clamp((int)Math.Round(Num(node["opacity"], 100)), 0, 100);
+                entry.Zones.Clear();
+                entry.Zones.AddRange((node["zones"] as JsonArray)?.Select(z => z?.GetValue<string>()).Where(z => !string.IsNullOrEmpty(z)).Select(z => z!) ?? Enumerable.Empty<string>());
+                if (node["fx"] is JsonObject fx && entry.EffectEditable && (src < 0 || (node["dirty"]?.GetValue<bool>() ?? false)))
+                {
+                    entry.Settings = ReadSettings(fx);
+                    entry.EffectDirty = true;
+                }
+
+                state.Layers.Add(entry);
+            }
         }
 
         if (dto["groups"] is JsonArray groups)

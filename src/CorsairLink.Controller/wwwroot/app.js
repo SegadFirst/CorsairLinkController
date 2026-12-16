@@ -504,6 +504,7 @@ const EFFECTS = [
   ['rainbow', 'Arcoíris', 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'],
   ['colors', 'Degradado', 'linear-gradient(135deg,#ff2a6d,#8b5cff,#38e1ff)'],
   ['static', 'Fijo', '#ff8000'],
+  ['motion', 'Movimiento', 'conic-gradient(from 90deg,#8b5cff,#38e1ff,#0b0c14 55%,#8b5cff)'],
   ['temperature', 'Temperatura', 'linear-gradient(90deg,#38e1ff,#ff5468)'],
   ['off', 'Apagado', '#1b1d2a'],
 ];
@@ -521,7 +522,14 @@ const groupOf = e => e.group ? S.lighting.groups.find(g => g.id === e.group) : n
 /** Elements edited together: the selection, expanded to whole groups. */
 function targets() { const ids = new Set(); S.sel.forEach(id => { const e = elById(id); if (!e) return; if (e.group) elements().filter(x => x.group === e.group).forEach(x => ids.add(x.id)); else ids.add(id); }); return [...ids].map(elById); }
 let lightTimer = 0;
-function saveLighting() { clearTimeout(lightTimer); lightTimer = setTimeout(() => bridge.send({ type: 'saveLighting', state: S.lighting }), 220); }
+function saveLighting() {
+  clearTimeout(lightTimer);
+  lightTimer = setTimeout(() => {
+    bridge.send({ type: 'saveLighting', state: S.lighting });
+    // the app now holds the layers in this order: later saves refer to them by position
+    (S.lighting.layers || []).forEach((l, i) => { l.src = i; l.dirty = false; });
+  }, 220);
+}
 
 function buildLighting() {
   if (!S.lighting) return;
@@ -552,8 +560,10 @@ function buildLighting() {
     });
   });
   renderLightPanel(); drawAllLeds();
+  if (typeof renderScenes === 'function') { renderScenes(); renderLightLayers(); }
 }
-const effectLabel = e => ({ rainbow: 'Arcoíris', colors: e.animation === 'fade' ? 'Fundido' : e.animation === 'still' ? 'Degradado fijo' : 'Degradado en onda', static: 'Fijo', temperature: 'Según temperatura', off: 'Apagado', fanControl: 'FanControl' }[e.mode] ?? e.mode);
+const KIND_LABEL = { wave: 'Ola', scanner: 'Escáner', comet: 'Cometa', sparkle: 'Destellos', fire: 'Fuego' };
+const effectLabel = e => e.mode === 'motion' ? (KIND_LABEL[e.kind] ?? 'Movimiento') : ({ rainbow: 'Arcoíris', colors: e.animation === 'fade' ? 'Fundido' : e.animation === 'still' ? 'Degradado fijo' : 'Degradado en onda', static: 'Fijo', temperature: 'Según temperatura', off: 'Apagado', fanControl: 'FanControl' }[e.mode] ?? e.mode);
 
 function renderLightPanel() {
   const list = targets(); if (!list.length) return;
@@ -593,10 +603,20 @@ function renderLightPanel() {
   });
 
   const m = first.mode;
-  $('#f-colors').hidden = !['colors', 'static', 'temperature', 'fanControl'].includes(m);
+  $('#f-colors').hidden = !['colors', 'static', 'temperature', 'fanControl', 'motion'].includes(m);
+  $('#f-motion').hidden = m !== 'motion';
+  if (m === 'motion') {
+    seg($('#mkind'), Object.entries(KIND_LABEL), first.kind, v => edit(x => x.kind = v));
+    seg($('#msync'), [['together', 'Juntos'], ['across', 'Continuo'], ['stagger', 'Escalonado']], first.sync, v => edit(x => x.sync = v));
+    const hasWidth = ['wave', 'scanner', 'comet'].includes(first.kind);
+    $('#f-width').hidden = !hasWidth; $('#f-mirror').hidden = !hasWidth;
+    $('#mwidth').value = first.width; wUpd();
+    setSwitch($('#mmirror'), first.mirror);
+  }
   $('#f-anim').hidden = m !== 'colors';
   $('#f-temp').hidden = m !== 'temperature';
-  $('#f-speed').hidden = !(m === 'rainbow' || (m === 'colors' && first.animation !== 'still'));
+  $('#f-speed').hidden = !(m === 'rainbow' || m === 'motion' || (m === 'colors' && first.animation !== 'still'));
+  $('#speed').min = m === 'motion' ? 1 : 2;
   $('#f-across').hidden = !(m === 'rainbow' || (m === 'colors' && first.animation !== 'fade'));
   renderGradient(first);
   seg($('#anim'), [['wave', 'Onda'], ['fade', 'Fundido'], ['still', 'Quieto']], first.animation, v => edit(x => x.animation = v));
@@ -607,12 +627,12 @@ function renderLightPanel() {
     $('#tmin').value = first.minTemp; $('#tmax').value = first.maxTemp;
   }
 }
-function settingsOf(e) { return { mode: e.mode, colors: [...e.colors], colorCount: e.colorCount, animation: e.animation, across: e.across, period: e.period, source: e.source, minTemp: e.minTemp, maxTemp: e.maxTemp }; }
+function settingsOf(e) { return { mode: e.mode, colors: [...e.colors], colorCount: e.colorCount, animation: e.animation, across: e.across, period: e.period, source: e.source, minTemp: e.minTemp, maxTemp: e.maxTemp, kind: e.kind, sync: e.sync, width: e.width, mirror: e.mirror }; }
 function tidyGroups() { const used = new Set(elements().map(e => e.group).filter(Boolean)); S.lighting.groups = S.lighting.groups.filter(g => used.has(g.id)); }
 function edit(fn) { targets().forEach(fn); saveLighting(); renderLightPanel(); $$('#stage .el').forEach(b => b.querySelector('small').textContent = effectLabel(elById(b.dataset.id))); }
 
 function renderGradient(e) {
-  const max = e.mode === 'static' ? 1 : 10, min = e.mode === 'static' ? 1 : e.mode === 'colors' ? 1 : 2;
+  const max = e.mode === 'static' ? 1 : 10, min = ['temperature', 'fanControl'].includes(e.mode) ? 2 : 1;
   const n = e.mode === 'static' ? 1 : clamp(e.colorCount, min, max);
   const sw = $('#swatches'); sw.innerHTML = ''; sw.style.flexWrap = 'wrap';
   for (let i = 0; i < n; i++) {
@@ -649,7 +669,10 @@ function renderGradient(e) {
 }
 function paintBar(e) { const n = e.mode === 'static' ? 1 : e.colorCount, cols = e.colors.slice(0, Math.max(1, n)); $('#pbar').style.background = cols.length > 1 ? `linear-gradient(90deg,${cols.join(',')})` : cols[0]; }
 
-const sUpd = knob($('#speed'), $('#o-speed'), v => `Una vuelta cada ${v} s`);
+const sUpd = knob($('#speed'), $('#o-speed'), v => `Ciclo de ${v} s`);
+const wUpd = knob($('#mwidth'), $('#o-width'), v => `${v} % del recorrido`);
+$('#mwidth').addEventListener('change', e => edit(x => x.width = +e.target.value));
+$('#mmirror').onclick = () => edit(x => x.mirror = !targets()[0].mirror);
 $('#speed').addEventListener('change', e => edit(x => x.period = +e.target.value));
 $('#across').onclick = () => edit(x => x.across = !targets()[0].across);
 $('#lsrc').onchange = e => edit(x => x.source = e.target.value);

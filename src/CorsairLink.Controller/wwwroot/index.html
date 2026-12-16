@@ -191,6 +191,21 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
 .switch[aria-checked="true"]{background:var(--accent)}.switch[aria-checked="true"]::after{transform:translateX(20px)}
 .switch:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.scenes,.layers{padding:20px 22px;margin-top:18px;display:grid;gap:14px}
+.scene-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.scene{all:unset;cursor:pointer;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.035);overflow:hidden;display:grid;transition:transform .15s,border-color .15s}
+.scene:hover,.scene:focus-visible{transform:translateY(-2px);border-color:var(--cyan)}
+.scene i{display:block;height:64px}
+.scene b{padding:10px 12px 0;font-size:13.5px}
+.scene small{padding:2px 12px 12px;color:var(--muted);font-size:11.5px;line-height:1.35}
+.lrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.lrow[data-off="true"]{opacity:.55}
+.lrow .lname{flex:1;font-size:13.5px;cursor:pointer;min-width:0}
+.lrow .lname small{color:var(--muted);margin-left:8px}
+.ledit{display:grid;gap:12px;padding:14px;margin:-4px 0 4px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.ledit .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.zchips{display:flex;flex-wrap:wrap;gap:6px}
+.zchips .chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:transparent}
 .chip{all:unset;cursor:pointer;padding:8px 12px;border-radius:99px;font-size:12.5px;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--muted)}
 .chip[aria-pressed="true"]{background:rgba(139,92,255,.14);border-color:rgba(139,92,255,.5);color:var(--text)}
 .chip:focus-visible{outline:2px solid var(--cyan)}
@@ -411,6 +426,10 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
           <div class="field" id="f-colors"><div class="row"><div class="label">Colores</div><div class="seg" id="ccount"></div></div>
             <div class="swatches" id="swatches"></div><div class="preview-bar" id="pbar"></div></div>
           <div class="field" id="f-anim"><div class="label">Animación</div><div class="seg" id="anim"></div></div>
+          <div class="field" id="f-motion"><div class="label">Animación</div><div class="seg" id="mkind"></div>
+            <div class="label" style="margin-top:6px">Reparto entre elementos</div><div class="seg" id="msync"></div>
+            <div class="knob" id="f-width"><div class="label">Longitud</div><output id="o-width"></output><input type="range" id="mwidth" min="5" max="100"></div>
+            <div class="row" id="f-mirror"><span class="sub" style="margin:0">Espejo: del centro hacia fuera</span><button class="switch" role="switch" id="mmirror" aria-label="Espejo"></button></div></div>
           <div class="field" id="f-temp"><div class="label">Sensor</div><select id="lsrc" aria-label="Sensor de temperatura"></select>
             <div class="row" style="justify-content:flex-start"><input type="number" id="tmin" step="0.5" aria-label="Temperatura mínima"><span class="muted">°C →</span><input type="number" id="tmax" step="0.5" aria-label="Temperatura máxima"><span class="muted">°C</span></div></div>
           <div class="knob" id="f-speed"><div class="label">Velocidad</div><output id="o-speed"></output><input type="range" id="speed" min="2" max="30"></div>
@@ -418,6 +437,8 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
           <div class="knob"><div class="label">Brillo general</div><output id="o-bright"></output><input type="range" id="bright" min="0" max="100"></div>
         </div>
       </div>
+      <div class="card scenes" id="scenes" aria-label="Escenas"></div>
+      <div class="card layers" id="layersCard" aria-label="Capas"></div>
     </section>
     <section class="view" id="lcd" aria-labelledby="t-lcd">
       <div class="head"><div><h1 id="t-lcd">Pantalla</h1><div class="sub" id="lcdModel">Pantalla LCD del Titan</div></div>
@@ -485,6 +506,7 @@ dialog.nf::backdrop{background:rgba(3,4,8,.6);backdrop-filter:blur(6px)}
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="app.js"></script>
+<script src="light-fx.js"></script>
 <script src="lcd-editor.js"></script>
 <script src="fan-wizard.js"></script>
 </body>
