@@ -200,6 +200,12 @@ public sealed class LightingConfig
                 foreach (var g in groupsElement.EnumerateArray())
                 {
                     n++;
+                    if (g.ValueKind == JsonValueKind.Object && g.TryGetProperty("enabled", out var groupEnabled) && groupEnabled.ValueKind == JsonValueKind.False)
+                    {
+                        logger.Info(LOGGER_CATEGORY, $"Group #{n}: switched off (\"enabled\": false).");
+                        continue;
+                    }
+
                     var (group, error) = ParseGroup(g);
                     if (group is null)
                     {

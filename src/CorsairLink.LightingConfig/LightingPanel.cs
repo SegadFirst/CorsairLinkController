@@ -59,6 +59,7 @@ public sealed class LightingPanel : UserControl
     private readonly CheckBox _enabled = new() { Text = "Luces encendidas", AutoSize = true };
     private readonly TrackBar _brightness = new() { Minimum = 0, Maximum = 100, TickFrequency = 10, Width = 250 };
     private readonly Label _brightnessLabel = new() { AutoSize = true };
+    private readonly Button _layers = new() { Text = "Capas…", AutoSize = true, Margin = new Padding(24, 0, 0, 0) };
     private readonly Label _status = new() { AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(680, 0) };
 
     public LightingPanel()
@@ -140,6 +141,7 @@ public sealed class LightingPanel : UserControl
         bottom.Controls.Add(new Label { Text = "Brillo general:", AutoSize = true, Margin = new Padding(24, 4, 4, 0) });
         bottom.Controls.Add(_brightness);
         bottom.Controls.Add(_brightnessLabel);
+        bottom.Controls.Add(_layers);
 
         var root = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
         root.Controls.Add(top);
@@ -154,6 +156,7 @@ public sealed class LightingPanel : UserControl
             _swatches[i].Click += (_, _) => PickColor(index);
         }
 
+        _layers.Click += (_, _) => OpenLayers();
         _list.SelectedIndexChanged += (_, _) => LoadEditor();
         _selectAll.Click += (_, _) => SelectAll();
         _identify.Click += (_, _) => Identify();
@@ -444,6 +447,13 @@ public sealed class LightingPanel : UserControl
         _state.Enabled = _enabled.Checked;
         _state.Brightness = _brightness.Value;
         _brightnessLabel.Text = $"{_brightness.Value} %";
+        ScheduleSave();
+    }
+
+    private void OpenLayers()
+    {
+        using var form = new LayersForm(_state, ScheduleSave);
+        form.ShowDialog(this);
         ScheduleSave();
     }
 

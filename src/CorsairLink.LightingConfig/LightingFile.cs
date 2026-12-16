@@ -126,13 +126,85 @@ public sealed class LightingState
     public Dictionary<string, ElementSettings> Elements { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Layer groups of lighting.json (hand-written or from older versions): kept as they are when saving.</summary>
-    public List<JsonObject> Layers { get; } = new();
+    /// <summary>Layers drawn on top of the elements' base effects, in drawing order (first = lowest).</summary>
+    public List<LayerEntry> Layers { get; } = new();
 
     /// <summary>Display names of the element groups (group id → name).</summary>
     public Dictionary<string, string> GroupNames { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public string DisplayName(string id) => Names.TryGetValue(id, out var name) && !string.IsNullOrWhiteSpace(name) ? name : LightingFile.DefaultName(id);
+}
+
+/// <summary>
+/// One layer of lighting.json: an effect drawn over the base effect of some elements.
+/// The original JSON is kept and only patched, so settings this window cannot edit survive a save.
+/// </summary>
+public sealed class LayerEntry
+{
+    public static readonly string[] BlendIds = { "normal", "add", "screen", "multiply", "lighten" };
+
+    private JsonObject? _raw;
+
+    public ElementSettings Settings { get; set; } = new() { Mode = LightingMode.Motion, Kind = MotionKind.Wave, PeriodSeconds = 4, MotionSync = MotionSync.Across, ColorCount = 1 };
+    public List<string> Zones { get; } = new();
+    public string Blend { get; set; } = "add";
+    public int Opacity { get; set; } = 80;
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The effect was edited here: rebuild it instead of keeping the original JSON.</summary>
+    public bool EffectDirty { get; set; }
+
+    /// <summary>Wave, scanner, comet, sparkle, fire, rainbow, moving colors, solid color.</summary>
+    public bool EffectEditable => _raw is null || Settings.Mode is LightingMode.Motion or LightingMode.Rainbow or LightingMode.Colors or LightingMode.Static;
+
+    public static LayerEntry FromJson(JsonObject g)
+    {
+        var entry = new LayerEntry
+        {
+            _raw = (JsonObject)g.DeepClone(),
+            Settings = LightingFile.FromGroup(g),
+            Blend = g["blend"]?.GetValueKind() == JsonValueKind.String ? g["blend"]!.GetValue<string>().ToLowerInvariant() : "normal",
+            Opacity = g["opacity"]?.GetValueKind() == JsonValueKind.Number ? Math.Clamp((int)Math.Round(g["opacity"]!.GetValue<double>()), 0, 100) : 100,
+            Enabled = g["enabled"]?.GetValueKind() != JsonValueKind.False,
+        };
+        if (!BlendIds.Contains(entry.Blend))
+        {
+            entry.Blend = "normal";
+        }
+
+        if (g["zones"] is JsonArray zones)
+        {
+            entry.Zones.AddRange(zones.Select(z => z?.GetValueKind() == JsonValueKind.String ? z.GetValue<string>() : null).Where(z => z is not null).Select(z => z!));
+        }
+
+        return entry;
+    }
+
+    public LayerEntry Clone()
+    {
+        var copy = new LayerEntry { _raw = (JsonObject?)_raw?.DeepClone(), Settings = Settings.Clone(), Blend = Blend, Opacity = Opacity, Enabled = Enabled, EffectDirty = EffectDirty };
+        copy.Zones.AddRange(Zones);
+        return copy;
+    }
+
+    public JsonObject ToJson()
+    {
+        var group = _raw is null || EffectDirty ? LightingFile.ToGroup(Settings, Zones) : (JsonObject)_raw.DeepClone();
+        group["zones"] = new JsonArray(Zones.Select(z => (JsonNode?)JsonValue.Create(z)).ToArray());
+        group["layer"] = true;
+        group["blend"] = Blend;
+        group["opacity"] = Opacity;
+        if (Enabled)
+        {
+            group.Remove("enabled");
+        }
+        else
+        {
+            group["enabled"] = false;
+        }
+
+        return group;
+    }
 }
 
 public static class LightingFile
@@ -302,7 +374,7 @@ public static class LightingFile
             {
                 if (IsLayer(g))
                 {
-                    state.Layers.Add((JsonObject)g.DeepClone());
+                    state.Layers.Add(LayerEntry.FromJson(g));
                     continue;
                 }
 
@@ -333,7 +405,7 @@ public static class LightingFile
     private static bool IsLayer(JsonObject g) =>
         g["layer"]?.GetValueKind() == JsonValueKind.True || g.ContainsKey("blend") || g.ContainsKey("opacity");
 
-    private static ElementSettings FromGroup(JsonObject g)
+    internal static ElementSettings FromGroup(JsonObject g)
     {
         var s = new ElementSettings
         {
@@ -422,7 +494,7 @@ public static class LightingFile
         return s;
     }
 
-    private static JsonObject ToGroup(ElementSettings s, IEnumerable<string> zones)
+    internal static JsonObject ToGroup(ElementSettings s, IEnumerable<string> zones)
     {
         var group = new JsonObject { ["zones"] = new JsonArray(zones.Select(z => (JsonNode?)JsonValue.Create(z)).ToArray()) };
 
@@ -536,7 +608,7 @@ public static class LightingFile
 
         foreach (var layer in state.Layers)
         {
-            groups.Add(layer.DeepClone());
+            groups.Add(layer.ToJson());
         }
 
         raw["groups"] = groups;
