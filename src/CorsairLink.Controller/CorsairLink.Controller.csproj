@@ -12,7 +12,7 @@
     <AssemblyTitle>Comet</AssemblyTitle>
     <Product>Comet</Product>
     <!-- compared with the GitHub release tag by the self-updater: bump it for every release -->
-    <Version>1.5.3</Version>
+    <Version>1.5.4</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>

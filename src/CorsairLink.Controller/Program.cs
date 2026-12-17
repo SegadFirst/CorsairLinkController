@@ -58,6 +58,7 @@ internal static class Program
 
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
+            CrashDiagnostics.OnUnhandled(e.ExceptionObject as Exception);
             logger.Error("App", "Unhandled exception: handing the controllers back to hardware mode", (Exception)e.ExceptionObject);
             StopService();
         };
@@ -97,9 +98,11 @@ internal static class Program
             }
         }
 
+        CrashDiagnostics.Start(logger);
         Application.Run(new TrayApp(_service, mcp, mcpSettings));
         mcp.Stop();
         StopService();
+        CrashDiagnostics.Stop();
         logger.Info("App", "Stopped");
         return 0;
     }

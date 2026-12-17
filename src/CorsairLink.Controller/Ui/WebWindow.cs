@@ -96,6 +96,7 @@ public sealed class WebWindow : Form
             core.Settings.AreDevToolsEnabled = false;
 #endif
             core.SetVirtualHostNameToFolderMapping(Host, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.DenyCors);
+            core.ProcessFailed += (_, e) => CrashDiagnostics.Warn($"WebView2 process failed: {e.ProcessFailedKind}, reason {e.Reason}, exit code {e.ExitCode}, process {e.ProcessDescription}");
             core.WebMessageReceived += OnMessage;
             core.NewWindowRequested += (_, e) => e.Handled = true; // stay inside the app
             core.Navigate($"https://{Host}/index.html");
